@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "163222252054",
+    "project_id": "tracker-saas",
+    "storage_bucket": "tracker-saas.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:163222252054:android:493d4863a529bb3a776337",
+        "android_client_info": {
+          "package_name": "com.hprime.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVK688B8HvzdVRV9rqIJ3p6cl-sG3xLm0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,15 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+
+@import "nativewind/theme";
+
+/* Hprime Custom Theme */
+@theme {
+  --color-netflix-bg: #0f0f0f;
+  --color-netflix-card: #262626;
+  --color-netflix-red: #e50914;
+  --color-netflix-red-hover: #c11119;
+  --color-netflix-gray: #b3b3b3;
+  --color-netflix-border: #404040;
+}
