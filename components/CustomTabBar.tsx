@@ -3,6 +3,7 @@ import { View, TouchableOpacity, StyleSheet, Animated, Platform } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { usePathname } from 'expo-router';
 import { Colors, R } from '../constants/Theme';
 
 interface TabItem {
@@ -45,12 +46,6 @@ export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarPro
   const insets = useSafeAreaInsets();
   const animValues = useRef<Record<string, Animated.Value>>({}).current;
 
-  // Hide tab bar on specific screens (like the player)
-  const currentRouteName = state.routes[state.index].name;
-  if (currentRouteName === 'player') {
-    return null;
-  }
-
   // Initialize animated values
   useEffect(() => {
     state.routes.forEach((route) => {
@@ -75,8 +70,38 @@ export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarPro
     });
   }, [state.index]);
 
+  // Entry animation
+  const entryAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(entryAnim, {
+      toValue: 1,
+      duration: 500,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  const pathname = usePathname();
+
+  // Hide tab bar on specific screens (like the player)
+  // IMPORTANT: This check must be AFTER all hooks to satisfy Rules of Hooks
+  if (pathname.includes('/player')) {
+    return null;
+  }
+
+
   return (
-    <View style={styles.wrapper}>
+    <Animated.View style={[
+      styles.wrapper,
+      {
+        opacity: entryAnim,
+        transform: [{
+          translateY: entryAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [40, 0]
+          })
+        }]
+      }
+    ]}>
       <BlurView 
         intensity={80} 
         tint="dark" 
@@ -145,7 +170,7 @@ export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarPro
           })}
         </View>
       </BlurView>
-    </View>
+    </Animated.View>
   );
 }
 

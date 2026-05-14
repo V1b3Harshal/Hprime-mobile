@@ -27,24 +27,24 @@ const LOADER_CSS = `
   }
 
   .loader {
-    width: 100px;
-    height: 100px;
+    width: 64px;
+    height: 64px;
     position: relative;
     display: inline-block;
-    margin: 0 16px;
+    margin: 0 24px;
   }
 
   .loader:before {
     content: '';
-    width: 12px;
-    height: 12px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     position: absolute;
     display: block;
     background: var(--dot);
-    top: 84px;
-    left: 44px;
-    transform: translate(-38px, -38px);
+    top: 54px;
+    left: 28px;
+    transform: translate(-24px, -24px);
     animation: dotRect var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
   }
 
@@ -81,12 +81,12 @@ const LOADER_CSS = `
   }
 
   .loader.triangle {
-    width: 106px;
+    width: 68px;
   }
 
   .loader.triangle:before {
-    left: 48px;
-    transform: translate(-22px, -38px);
+    left: 31px;
+    transform: translate(-14px, -24px);
     animation: dotTriangle var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
   }
 
@@ -98,8 +98,8 @@ const LOADER_CSS = `
 
   @keyframes dotTriangle {
     33% { transform: translate(0, 0); }
-    66% { transform: translate(22px, -38px); }
-    100% { transform: translate(-22px, -38px); }
+    66% { transform: translate(14px, -24px); }
+    100% { transform: translate(-14px, -24px); }
   }
 
   @keyframes pathRect {
@@ -111,9 +111,9 @@ const LOADER_CSS = `
 
   @keyframes dotRect {
     25% { transform: translate(0, 0); }
-    50% { transform: translate(38px, -38px); }
-    75% { transform: translate(0, -76px); }
-    100% { transform: translate(-38px, -38px); }
+    50% { transform: translate(24px, -24px); }
+    75% { transform: translate(0, -48px); }
+    100% { transform: translate(-24px, -24px); }
   }
 
   @keyframes pathCircle {
@@ -153,13 +153,18 @@ const LOADER_HTML = `
 </html>
 `;
 
-export function FireLoader({ scale = 1.0 }: { scale?: number }) {
-  // Base dimensions that comfortably fit the 3 icons (100px each + margins)
-  const baseWidth = 420;
-  const baseHeight = 180;
+export interface FireLoaderProps {
+  scale?: number;
+  size?: number; // Added for compatibility
+}
+
+export function FireLoader({ scale = 0.65, size }: FireLoaderProps) {
+  // Base dimensions that comfortably fit the 3 icons without clipping
+  const baseWidth = 380;
+  const baseHeight = 120;
   
-  const width = baseWidth * scale;
-  const height = baseHeight * scale;
+  const width = size || (baseWidth * scale);
+  const height = size ? (size * 0.45) : (baseHeight * scale);
 
   if (Platform.OS === 'web') {
     return (

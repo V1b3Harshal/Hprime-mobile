@@ -6,17 +6,17 @@ import {
 import { useLocalSearchParams, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
-import { useAppConfig } from '../../hooks/useAppConfig';
-import { api } from '../../lib/api';
-import { HeroSlide } from '../../components/HeroSlide';
-import { TopHeader } from '../../components/layout/TopHeader';
-import { EpisodePicker } from '../../components/EpisodePicker';
-import { ContentRow } from '../../components/ContentRow';
-import { FireLoader } from '../../components/FireLoader';
-import { ServerPicker } from '../../components/ServerPicker';
+import { useAppConfig } from '@/hooks/useAppConfig';
+import { api } from '@/lib/api';
+import { HeroSlide } from '@/components/HeroSlide';
+import { TopHeader } from '@/components/layout/TopHeader';
+import { EpisodePicker } from '@/components/EpisodePicker';
+import { ContentRow } from '@/components/ContentRow';
+import { FireLoader } from '@/components/FireLoader';
+import { ServerPicker } from '@/components/ServerPicker';
 import { useRouter } from 'expo-router';
-import { Colors, S } from '../../constants/Theme';
-import { TV } from '../../hooks/useTVDetection';
+import { Colors, S } from '@/constants/Theme';
+import { TV } from '@/hooks/useTVDetection';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IS_WEB = Platform.OS === 'web';
@@ -264,9 +264,12 @@ export default function MediaDetailScreen() {
 
     if (loading || !detail) {
         return (
-            <View style={styles.loadingContainer}>
+            <View style={styles.root}>
                 <Stack.Screen options={{ headerShown: false }} />
-                <FireLoader />
+                <TopHeader scrollY={new Animated.Value(0)} />
+                <View style={styles.loadingContainer}>
+                    <FireLoader />
+                </View>
             </View>
         );
     }
@@ -281,6 +284,7 @@ export default function MediaDetailScreen() {
             <FlashList
                 data={rows}
                 renderItem={renderRow}
+                keyExtractor={(_item, index) => `row-${index}`}
                 ListHeaderComponent={ListHeader}
                 onScroll={Animated.event(
                     [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -288,7 +292,7 @@ export default function MediaDetailScreen() {
                 )}
                 contentContainerStyle={{
                     paddingBottom: insets.bottom + 100,
-                    backgroundColor: Colors.surface,
+                    backgroundColor: '#121212',
                 }}
                 showsVerticalScrollIndicator={false}
             />
@@ -307,11 +311,11 @@ export default function MediaDetailScreen() {
 const styles = StyleSheet.create({
     root: {
         flex: 1,
-        backgroundColor: Colors.bg,
+        backgroundColor: '#121212',
     },
     loadingContainer: {
         flex: 1,
-        backgroundColor: Colors.bg,
+        backgroundColor: '#121212',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -327,27 +331,16 @@ const styles = StyleSheet.create({
         paddingHorizontal: S.lg,
     },
     contentArea: {
-        marginTop: -40, // Hero overlap
+        marginTop: 0, // Removed negative overlap to fix layout
     },
     upperContent: {
-        backgroundColor: 'rgba(255,255,255,0.02)',
-        borderTopLeftRadius: 40,
-        borderTopRightRadius: 40,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.06)',
-        paddingTop: 32,
-        paddingBottom: 32,
+        paddingTop: 24,
+        paddingBottom: 24,
         // minHeight handled dynamically in component
     },
     lowerContent: {
-        backgroundColor: Colors.surface, // Different BG color for separation
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingTop: 24,
+        paddingTop: 16,
         // paddingBottom handled dynamically in component
-        marginTop: -16, // Slight overlap for the curve effect
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.05)',
     },
     lowerContentHeader: {
         width: '100%',

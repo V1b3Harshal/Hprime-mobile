@@ -33,9 +33,6 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  const [activeCategory, setActiveCategory] = useState<string>('All');
-  const bgAnim = useRef(new Animated.Value(0)).current;
-
   const {
     trendingMovies,
     trendingTv,
@@ -51,9 +48,21 @@ export default function HomeScreen() {
     refresh
   } = useHomeContent();
 
-  const [refreshing, setRefreshing] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<string>('All');
+  const bgAnim = useRef(new Animated.Value(0)).current;
+  const contentFadeAnim = useRef(new Animated.Value(0)).current;
+
 
   useEffect(() => {
+    // Delay content fade in slightly to let header/dock appear first
+    Animated.timing(contentFadeAnim, {
+      toValue: 1,
+      duration: 800,
+      delay: 600, // Wait for shell (header/dock) to finish entrance
+      useNativeDriver: true,
+    }).start();
+
+
     const indices: Record<string, number> = { 'All': 0, 'Movies': 1, 'TV Shows': 2, 'My List': 3 };
     const targetIndex = indices[activeCategory] ?? 0;
 
@@ -62,7 +71,9 @@ export default function HomeScreen() {
       duration: 500,
       useNativeDriver: false,
     }).start();
-  }, [activeCategory, bgAnim]);
+  }, [activeCategory, bgAnim, contentFadeAnim]);
+
+  const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -181,21 +192,6 @@ export default function HomeScreen() {
     </View>
   ), [trendingMovies, activeCategory]);
 
-  if (loading && !refreshing) {
-    return <HomeSkeleton />;
-  }
-
-  if (isEmpty) {
-    return (
-      <View style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
-        <HText variant="h2" align="center">Hprime</HText>
-        <HText variant="body" color={Colors.textSecondary} align="center" style={{ marginTop: S.sm }}>
-          No content available. Pull down to refresh.
-        </HText>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
@@ -204,28 +200,42 @@ export default function HomeScreen() {
 
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bgColor, zIndex: -1 }]} />
 
-      <FlashList
-        data={rows}
-        renderItem={renderRow}
-        ListHeaderComponent={ListHeader}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.red}
-            colors={[Colors.red]}
-            progressViewOffset={100}
+      <Animated.View style={[styles.root, { opacity: contentFadeAnim }]}>
+        {loading && !refreshing ? (
+          <HomeSkeleton />
+        ) : isEmpty ? (
+          <View style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
+            <HText variant="h2" align="center">Hprime</HText>
+            <HText variant="body" color={Colors.textSecondary} align="center" style={{ marginTop: S.sm }}>
+              No content available. Pull down to refresh.
+            </HText>
+          </View>
+        ) : (
+          <FlashList
+            data={rows}
+            renderItem={renderRow}
+            ListHeaderComponent={ListHeader}
+            onScroll={Animated.event(
+              [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+              { useNativeDriver: false }
+            )}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={Colors.red}
+                colors={[Colors.red]}
+                progressViewOffset={100}
+              />
+            }
+            contentContainerStyle={{
+              paddingBottom: insets.bottom + 100,
+            }}
+            showsVerticalScrollIndicator={false}
           />
-        }
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + 100,
-        }}
-        showsVerticalScrollIndicator={false}
-      />
+        )}
+      </Animated.View>
+
     </View>
   );
 }

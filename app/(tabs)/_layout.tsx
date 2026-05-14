@@ -26,6 +26,9 @@ export default function TabLayout() {
                 <Tabs.Screen name="index" options={{ title: 'Home' }} />
                 <Tabs.Screen name="browse" options={{ title: 'Search' }} />
                 <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+                
+                {/* Hidden Media Screens (to keep the bottom dock) */}
+                <Tabs.Screen name="media" options={{ href: null }} />
             </Tabs>
         </View>
     );

@@ -9,11 +9,11 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { BlurView } from 'expo-blur';
-import StreamPlayer from '../../components/StreamPlayer';
-import { api } from '../../lib/api';
-import { Colors, Shadows, R } from '../../constants/Theme';
-import { FireLoader } from '../../components/FireLoader';
-import { HText } from '../../components/base/HText';
+import StreamPlayer from '@/components/StreamPlayer';
+import { api } from '@/lib/api';
+import { Colors, Shadows, R } from '@/constants/Theme';
+import { FireLoader } from '@/components/FireLoader';
+import { HText } from '@/components/base/HText';
 
 export default function PlayerScreen() {
     const router = useRouter();
@@ -35,8 +35,8 @@ export default function PlayerScreen() {
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isHeaderVisible, setIsHeaderVisible] = useState(true);
     const [showInstructions, setShowInstructions] = useState(true);
-    const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const instructionsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const instructionsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const headerOpacity = useRef(new Animated.Value(1)).current;
     const headerTranslateY = useRef(new Animated.Value(0)).current;
     const instructionsOpacity = useRef(new Animated.Value(0)).current;
@@ -216,10 +216,17 @@ export default function PlayerScreen() {
         });
     }, [endSession, router]);
 
+    const lastSentProgressRef = useRef(0);
+
     const handleProgress = (seconds: number, duration: number) => {
         lastProgressRef.current = { seconds, duration };
         const sid = sessionIdRef.current;
-        if (sid && Math.floor(seconds) % 15 === 0 && seconds > 0) {
+        
+        const currentInterval = Math.floor(seconds / 15);
+        const lastInterval = Math.floor(lastSentProgressRef.current / 15);
+        
+        if (sid && currentInterval > lastInterval && seconds > 0) {
+            lastSentProgressRef.current = seconds;
             api.put(`/v1/user/session/${sid}/progress`, {
                 currentTime: seconds,
                 totalDuration: duration,
@@ -231,7 +238,7 @@ export default function PlayerScreen() {
         return (
             <View style={styles.loadingContainer}>
                 <Stack.Screen options={{ headerShown: false }} />
-                <FireLoader scale={1.2} />
+                <FireLoader />
             </View>
         );
     }
@@ -272,13 +279,13 @@ export default function PlayerScreen() {
                         <View style={styles.titleArea} />
 
                         <View style={styles.rightControls}>
-                            <TouchableOpacity style={styles.fixBtn} onPress={handleFixStream}>
-                                <Ionicons name="refresh" size={16} color={Colors.red} />
+                            <TouchableOpacity style={styles.reloadBtn} onPress={handleFixStream}>
+                                <Ionicons name="refresh" size={16} color="#fff" />
                                 <HText variant="tiny" bold color="#fff" style={{ marginLeft: 6 }}>RELOAD</HText>
                             </TouchableOpacity>
 
                             <TouchableOpacity 
-                                style={[styles.fixBtn, { marginLeft: 12 }]} 
+                                style={[styles.reloadBtn, { marginLeft: 12 }]} 
                                 onPress={() => setShowInstructions(true)}
                             >
                                 <Ionicons name="help-circle-outline" size={20} color="rgba(255,255,255,0.8)" />
@@ -287,8 +294,6 @@ export default function PlayerScreen() {
                     </View>
                 </SafeAreaView>
             </Animated.View>
-
-
 
             {/* Main Center Area fills the remaining space */}
             <Pressable 
@@ -318,7 +323,7 @@ export default function PlayerScreen() {
                     {/* Immediate Feedback on Exit */}
                     {isClosing && (
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', zIndex: 999 }]}>
-                            <FireLoader scale={0.8} />
+                            <FireLoader scale={0.65} />
                         </View>
                     )}
 
@@ -343,69 +348,75 @@ export default function PlayerScreen() {
 
                 {/* Instructions Overlay */}
                 {showInstructions && (
-                    <Animated.View style={[styles.instructionOverlay, { opacity: instructionsOpacity }]}>
-                        <BlurView 
-                            intensity={40} 
-                            experimentalBlurMethod="dimezisBlurView" 
-                            style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'android' ? 'rgba(0,0,0,0.5)' : 'transparent' }]} 
-                            tint="dark" 
-                        />
-                        <View style={styles.instructionContent}>
-                            <BlurView 
-                                intensity={95} 
-                                tint="dark" 
-                                experimentalBlurMethod="dimezisBlurView"
-                                style={[StyleSheet.absoluteFill, { borderRadius: 32, backgroundColor: Platform.OS === 'android' ? 'rgba(15,15,15,0.85)' : 'transparent' }]} 
-                            />
-                            <View style={styles.instructionInner}>
-                                <Ionicons name="information-circle" size={isLandscape ? 32 : 48} color={Colors.red} style={{ marginBottom: isLandscape ? 4 : 12 }} />
-                                <HText variant={isLandscape ? "bodyBold" : "h3"} bold color="#fff" style={{ marginBottom: isLandscape ? 8 : 16, textAlign: 'center' }}>Player Controls</HText>
-                                
-                                <ScrollView 
-                                    style={{ width: '100%', maxHeight: isLandscape ? 120 : 250 }} 
-                                    contentContainerStyle={styles.tipList}
-                                    showsVerticalScrollIndicator={false}
-                                >
-                                    <View style={styles.tipItem}>
-                                        <Ionicons name="expand-outline" size={20} color={Colors.red} />
-                                        <View style={styles.tipTextCol}>
-                                            <HText variant="bodyBold" color="#fff">Native Fullscreen</HText>
-                                            <HText variant="tiny" color="rgba(255,255,255,0.5)">Use the player's bottom-right icon for the best cinema experience.</HText>
+                    <View style={styles.instructionOverlay}>
+                        <View style={[styles.instructionContent, isLandscape && { width: '85%', maxHeight: '95%', padding: 12 }]}>
+                            <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
+                            <View style={[styles.instructionInner, isLandscape && { flexDirection: 'row', alignItems: 'center', gap: 20, flex: 1 }]}>
+                                <View style={[styles.instructionHeader, isLandscape && { marginBottom: 0, width: '30%' }]}>
+                                    <View style={[styles.iconCircle, isLandscape && { width: 36, height: 36, marginBottom: 4 }]}>
+                                        <Ionicons name="information-circle" size={isLandscape ? 24 : 32} color={Colors.red} />
+                                    </View>
+                                    <HText variant={isLandscape ? "subtitle" : "h3"} style={{ color: '#fff', textAlign: 'center' }}>Quick Instructions</HText>
+                                </View>
+
+                            <ScrollView 
+                                style={styles.instructionScroll}
+                                contentContainerStyle={styles.instructionScrollContent}
+                                showsVerticalScrollIndicator={false}
+                            >
+                                <View style={styles.instructionGrid}>
+                                    <View style={styles.instructionItem}>
+                                        <View style={styles.miniIcon}>
+                                            <Ionicons name="resize" size={18} color={Colors.red} />
+                                        </View>
+                                        <View style={styles.instructionTextWrap}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Resize</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Double tap video</HText>
                                         </View>
                                     </View>
 
-                                    <View style={styles.tipItem}>
-                                        <Ionicons name="shield-checkmark-outline" size={20} color={Colors.red} />
-                                        <View style={styles.tipTextCol}>
-                                            <HText variant="bodyBold" color="#fff">Ad-Shield Active</HText>
-                                            <HText variant="tiny" color="rgba(255,255,255,0.5)">If a click does nothing, click again. We are blocking hidden ads!</HText>
+                                    <View style={styles.instructionItem}>
+                                        <View style={styles.miniIcon}>
+                                            <Ionicons name="options" size={18} color={Colors.red} />
+                                        </View>
+                                        <View style={styles.instructionTextWrap}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Servers</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Switch for better speed</HText>
                                         </View>
                                     </View>
 
-                                    <View style={styles.tipItem}>
-                                        <Ionicons name="flash-outline" size={20} color={Colors.red} />
-                                        <View style={styles.tipTextCol}>
-                                            <HText variant="bodyBold" color="#fff">Stuck? Press RELOAD</HText>
-                                            <HText variant="tiny" color="rgba(255,255,255,0.5)">Rotating identities helps bypass server restrictions.</HText>
+                                    <View style={styles.instructionItem}>
+                                        <View style={styles.miniIcon}>
+                                            <Ionicons name="refresh" size={18} color={Colors.red} />
+                                        </View>
+                                        <View style={styles.instructionTextWrap}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Reload</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Fix loading issues</HText>
                                         </View>
                                     </View>
-                                </ScrollView>
 
-                                <TouchableOpacity 
-                                    style={styles.dismissBtn} 
-                                    onPress={() => {
-                                        Animated.timing(instructionsOpacity, {
-                                            toValue: 0,
-                                            duration: 300,
-                                            useNativeDriver: true,
-                                        }).start(() => setShowInstructions(false));
-                                    }}
-                                >
-                                    <HText variant="bodyBold" color="#fff" style={{ fontSize: isLandscape ? 13 : 15 }}>GOT IT</HText>
-                                </TouchableOpacity>
+                                    <View style={styles.instructionItem}>
+                                        <View style={styles.miniIcon}>
+                                            <Ionicons name="sync" size={18} color={Colors.red} />
+                                        </View>
+                                        <View style={styles.instructionTextWrap}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Orientation</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Auto-rotates to landscape</HText>
+                                        </View>
+                                    </View>
+                                </View>
+                            </ScrollView>
                             </View>
+
+                            <TouchableOpacity 
+                                style={[styles.gotItBtn, isLandscape && { marginTop: 8, width: '50%' }]}
+                                onPress={() => setShowInstructions(false)}
+                                activeOpacity={0.8}
+                            >
+                                <HText variant="body" bold style={{ color: '#fff' }}>Got it</HText>
+                            </TouchableOpacity>
                         </View>
-                    </Animated.View>
+                    </View>
                 )}
             </Pressable>
         </Animated.View>
@@ -449,17 +460,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-    fixBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(255,255,255,0.08)',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-    },
     centerWrapper: {
+
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
@@ -535,43 +537,89 @@ const styles = StyleSheet.create({
         ...StyleSheet.absoluteFillObject,
         justifyContent: 'center',
         alignItems: 'center',
-        zIndex: 200,
+        zIndex: 1000,
+        padding: 10,
     },
     instructionContent: {
-        padding: 20,
+        width: '90%',
+        maxWidth: 600,
+        backgroundColor: 'rgba(20, 20, 20, 0.95)',
         borderRadius: 24,
-        width: '85%',
-        maxWidth: 480,
-        maxHeight: '85%',
-        overflow: 'hidden',
+        padding: 16,
+        alignItems: 'center',
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.1)',
+        maxHeight: '90%',
         ...Shadows.l4,
+        overflow: 'hidden',
     },
     instructionInner: {
+        width: '100%',
+    },
+    instructionHeader: {
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    iconCircle: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: 'rgba(229, 9, 20, 0.1)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    instructionScroll: {
+        width: '100%',
+        marginBottom: 12,
+    },
+    instructionScrollContent: {
+        paddingVertical: 5,
+    },
+    instructionGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        justifyContent: 'center',
+    },
+    instructionItem: {
+        width: '48%',
+        backgroundColor: 'rgba(255,255,255,0.05)',
+        borderRadius: 16,
+        padding: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    miniIcon: {
+        width: 28,
+        height: 28,
+        borderRadius: 8,
+        backgroundColor: 'rgba(255,255,255,0.05)',
+        justifyContent: 'center',
         alignItems: 'center',
     },
-    tipList: {
-        width: '100%',
-        gap: 20,
-        marginBottom: 32,
-    },
-    tipItem: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        marginBottom: 20,
-        width: '100%',
-    },
-    tipTextCol: {
-        marginLeft: 12,
+    instructionTextWrap: {
         flex: 1,
     },
-    dismissBtn: {
+    gotItBtn: {
         backgroundColor: Colors.red,
-        paddingHorizontal: 30,
-        paddingVertical: 10,
-        borderRadius: 14,
-        marginTop: 0,
+        paddingVertical: 12,
+        paddingHorizontal: 40,
+        borderRadius: 12,
+        width: '100%',
+        alignItems: 'center',
         ...Shadows.l2,
     },
+    reloadBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.2)',
+    },
 });
+

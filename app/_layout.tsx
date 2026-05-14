@@ -141,8 +141,6 @@ export default function RootLayout() {
               <Stack.Screen name="(auth)/login" options={{ animation: 'fade' }} />
               <Stack.Screen name="(auth)/signup" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="(auth)/onboarding" options={{ animation: 'fade' }} />
-              <Stack.Screen name="media/[id]" options={{ animation: 'fade' }} />
-              <Stack.Screen name="media/player" options={{ animation: 'fade' }} />
               <Stack.Screen name="test-loader" options={{ animation: 'fade' }} />
           </Stack>
         </QueryClientProvider>

@@ -20,7 +20,17 @@ export function TopHeader({ scrollY }: TopHeaderProps) {
     const { width } = useWindowDimensions();
     const isTablet = width > 768;
 
-    // Fixed position logic
+    // Entry animation
+    const entryAnim = React.useRef(new Animated.Value(0)).current;
+    
+    React.useEffect(() => {
+        Animated.timing(entryAnim, {
+            toValue: 1,
+            duration: 500,
+            useNativeDriver: true,
+        }).start();
+    }, []);
+
 
     // Handle Android status bar spacing + iOS notch
     const safeTop = Math.max(insets.top, Platform.OS === 'android' ? 16 : 0);
@@ -45,6 +55,13 @@ export function TopHeader({ scrollY }: TopHeaderProps) {
             styles.wrapper,
             { 
                 top: 0,
+                opacity: entryAnim,
+                transform: [{
+                    translateY: entryAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-20, 0]
+                    })
+                }]
             }
         ]}>
             <View style={[

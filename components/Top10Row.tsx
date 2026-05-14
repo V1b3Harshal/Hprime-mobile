@@ -7,7 +7,7 @@ import {
   Image,
 } from 'react-native';
 import Svg, { Text as SvgText } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { MediaItem } from '../lib/api';
 import { CardSlider } from './CardSlider';
 import { Colors, S, R, CardSizes } from '../constants/Theme';
@@ -84,9 +84,16 @@ const Top10Card = memo(({ item, index, type, onPress }: { item: MediaItem; index
 export function Top10Row({ title, items, type }: Top10RowProps) {
   const router = useRouter();
   
+  const pathname = usePathname();
+  
   const handlePress = useCallback((id: string, mediaType: string) => {
-    router.push(`/media/${id}?type=${mediaType}`);
-  }, [router]);
+    const route = `/media/${id}?type=${mediaType}`;
+    if (pathname.includes('/media/')) {
+      router.replace(route as any);
+    } else {
+      router.push(route as any);
+    }
+  }, [router, pathname]);
 
   const renderItem = useCallback(({ item, index }: { item: MediaItem; index: number }) => (
     <Top10Card 

@@ -7,7 +7,7 @@ import { FlashList } from '@shopify/flash-list';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { HText } from './base/HText';
-import { Colors, R, Shadows } from '../constants/Theme';
+import { Colors, R, Shadows, S } from '../constants/Theme';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 24,
+        paddingHorizontal: S.lg,
         marginBottom: 16,
         zIndex: 1000,
     },
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
         minHeight: EPISODE_CARD_HEIGHT + 100, // Matches card + padding to prevent layout shift
     },
     episodeScroll: {
-        paddingHorizontal: 24,
+        paddingHorizontal: S.lg,
         gap: 16,
     },
     episodeCard: {

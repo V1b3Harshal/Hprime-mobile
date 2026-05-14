@@ -8,7 +8,7 @@ import {
   GestureResponderEvent,
   Image,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, R, CardSizes } from '../constants/Theme';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -107,10 +107,21 @@ export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: 
   const rawDate = item.release_date || item.first_air_date || '';
   const year = rawDate.slice(0, 4);
 
+  const pathname = usePathname();
+
+  const handlePress = () => {
+    const route = `/media/${id}?type=${mediaType}`;
+    if (pathname.includes('/media/')) {
+      router.replace(route as any);
+    } else {
+      router.push(route as any);
+    }
+  };
+
   return (
     <TouchableOpacity
       style={[styles.card, { width }, hoverStyle]}
-      onPress={() => router.push(`/media/${id}?type=${mediaType}`)}
+      onPress={handlePress}
       activeOpacity={0.9}
       {...({
         onMouseEnter: () => setIsHovered(true),

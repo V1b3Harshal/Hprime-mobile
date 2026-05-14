@@ -3,7 +3,7 @@ import {
     TouchableOpacity, Image, Text, View, StyleSheet,
     Animated, findNodeHandle, AccessibilityInfo, Platform
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { IS_TV, TV } from '../../hooks/useTVDetection';
 import { MediaItem } from '../../lib/api';
 
@@ -91,9 +91,16 @@ export function TVFocusableCard({
         ]).start();
     }, [scaleAnim, borderAnim]);
 
+    const pathname = usePathname();
+
     const handlePress = useCallback(() => {
-        router.push(`/media/${id}?type=${mediaType}`);
-    }, [router, id, mediaType]);
+        const route = `/media/${id}?type=${mediaType}`;
+        if (pathname.includes('/media/')) {
+            router.replace(route as any);
+        } else {
+            router.push(route as any);
+        }
+    }, [router, pathname, id, mediaType]);
 
     // ── Auto-focus first card on TV ─────────────────────────────────────
     useEffect(() => {

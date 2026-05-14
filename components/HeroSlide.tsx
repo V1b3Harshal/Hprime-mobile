@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View, Image, StyleSheet, Dimensions,
     TouchableOpacity, Platform, Share
@@ -6,9 +6,10 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { MediaItem } from '../lib/api';
+import { api, MediaItem } from '../lib/api';
 import { Colors, S, R, Shadows } from '../constants/Theme';
 import { HText } from './base/HText';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface HeroSlideProps {
     item: MediaItem;
@@ -16,14 +17,42 @@ interface HeroSlideProps {
     height: number;
     index?: number;
     onPlay?: () => void;
-    onAdd?: () => void;
 }
 
-export function HeroSlide({ item, type, height, index = 0, onPlay, onAdd }: HeroSlideProps) {
+export function HeroSlide({ item, type, height, index = 0, onPlay }: HeroSlideProps) {
     const router = useRouter();
-    const mediaType = type || item.content_type || 'movie';
+    const queryClient = useQueryClient();
+    const [isFavorite, setIsFavorite] = useState(item.is_favorite ?? false);
+
+    useEffect(() => {
+        setIsFavorite(item.is_favorite ?? false);
+    }, [item.is_favorite]);
+
+    const mediaType = type || item.content_type || (item.media_type as any) || 'movie';
     const id = item.content_id || item.id;
     const title = item.title || item.name || 'Untitled';
+
+    const { mutate: toggleFavorite, isPending } = useMutation({
+        mutationFn: async () => {
+            const posterPath = item.poster_path || '';
+            return api.post(`/v1/user/favorites/${id}`, {
+                contentType: mediaType,
+                title,
+                posterPath,
+            });
+        },
+        onMutate: async () => {
+            await queryClient.cancelQueries({ queryKey: ['homeContent'] });
+            setIsFavorite(prev => !prev);
+        },
+        onError: (err) => {
+            console.warn('[HeroSlide] Failed to toggle favorite:', err);
+            setIsFavorite(item.is_favorite ?? false);
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['homeContent'] });
+        }
+    });
 
     const handleShare = async () => {
         try {
@@ -158,11 +187,16 @@ export function HeroSlide({ item, type, height, index = 0, onPlay, onAdd }: Hero
 
                     <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() => onAdd?.()} 
+                        onPress={() => toggleFavorite()} 
                         style={styles.actionIconBtn}
+                        disabled={isPending}
                     >
                         <View style={styles.iconShadow}>
-                            <Ionicons name="add-outline" size={28} color="#fff" />
+                            <Ionicons 
+                                name={isFavorite ? "heart" : "heart-outline"} 
+                                size={28} 
+                                color={isFavorite ? Colors.red : "#fff"} 
+                            />
                         </View>
                     </TouchableOpacity>
 
