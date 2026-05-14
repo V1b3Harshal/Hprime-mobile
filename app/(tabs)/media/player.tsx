@@ -44,6 +44,7 @@ export default function PlayerScreen() {
     const instructionsOpacity = useRef(new Animated.Value(0)).current;
     const exitOpacity = useRef(new Animated.Value(1)).current;
     const exitScale = useRef(new Animated.Value(1)).current;
+    const exitCoverOpacity = useRef(new Animated.Value(0)).current;
     
     const sessionIdRef = useRef<string | null>(null);
     const lastProgressRef = useRef({ seconds: 0, duration: 0 });
@@ -184,32 +185,33 @@ export default function PlayerScreen() {
     const [isClosing, setIsClosing] = useState(false);
 
     const handleClose = useCallback(async () => {
+        if (isClosing) return; // prevent double-tap
         setIsClosing(true);
-        if (Platform.OS === 'web' && document.fullscreenElement) {
-            await document.exitFullscreen().catch(() => {});
-        }
-        await endSession();
 
-        // Restore Portrait before navigating back to fix layout bugs
-        if (Platform.OS !== 'web') {
-            await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
-        }
+        // STEP 1: Instantly slam a black cover over everything.
+        // This hides the orientation rotation snap from the user.
+        Animated.timing(exitCoverOpacity, {
+            toValue: 1,
+            duration: 80,
+            useNativeDriver: true,
+        }).start(async () => {
+            // STEP 2: Now safely do orientation + cleanup underneath the black cover
+            if (Platform.OS === 'web' && document.fullscreenElement) {
+                await document.exitFullscreen().catch(() => {});
+            }
+            await endSession();
 
-        Animated.parallel([
-            Animated.timing(exitOpacity, {
-                toValue: 0,
-                duration: 250,
-                useNativeDriver: true,
-            }),
-            Animated.timing(exitScale, {
-                toValue: 0.95,
-                duration: 250,
-                useNativeDriver: true,
-            })
-        ]).start(() => {
+            if (Platform.OS !== 'web') {
+                // Lock portrait — the rotation now happens UNDER the black cover
+                await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+                // Give the OS a frame to settle the rotation
+                await new Promise(resolve => setTimeout(resolve, 120));
+            }
+
+            // STEP 3: Navigate back. The destination screen renders behind the cover.
             router.back();
         });
-    }, [endSession, router]);
+    }, [endSession, router, isClosing]);
 
     const handleAdBlocked = useCallback(() => {
         setAdBlockedNotice(true);
@@ -257,7 +259,16 @@ export default function PlayerScreen() {
             }
         ]}>
             <Stack.Screen options={{ headerShown: false }} />
-            <StatusBar hidden={!isHeaderVisible} barStyle="light-content" />
+            <StatusBar hidden={true} barStyle="light-content" />
+
+            {/* Instant black exit cover — renders on top of everything to hide orientation rotation */}
+            <Animated.View
+                pointerEvents="none"
+                style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: '#000', opacity: exitCoverOpacity, zIndex: 9999 }
+                ]}
+            />
 
             {/* Top Header - Only visible in Portrait or when explicitly requested */}
             {/* Unified Header - Auto-hides after delay */}
