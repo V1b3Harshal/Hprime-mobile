@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
 import { router, Link } from 'expo-router';
 import { HText } from '../../components/base/HText';
+import { Logo } from '../../components/Logo';
 
 /**
  * Login Screen — matches webapp's (auth)/login page:
@@ -75,138 +76,127 @@ export default function LoginScreen() {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Back button */}
-                    <TouchableOpacity
-                        style={styles.backButton}
-                        onPress={() => router.back()}
-                    >
-                        <Ionicons name="arrow-back" size={24} color="#fff" />
-                    </TouchableOpacity>
-
-                    {/* HPRIME branding (matches webapp logo in header) */}
-                    <HText
-                        variant="h2"
-                        color="#e50914"
-                        bold
-                        align="center"
-                        style={{ fontSize: 28, letterSpacing: 2, marginBottom: 48, marginTop: 40 }}
-                    >
-                        HPRIME
-                    </HText>
-
-                    {/* Form card (matches webapp: bg-black/70, max-w-[450px]) */}
-                    <View style={styles.formCard}>
-                        {/* Title (matches webapp h1: text-[32px] font-bold text-white) */}
-                        <HText
-                            variant="h1"
-                            bold
-                            style={{ fontSize: 32, marginBottom: 28 }}
-                        >
-                            Sign In
-                        </HText>
-
-                        {/* Email input (matches webapp NetflixInput dark variant) */}
-                        <View style={[
-                            styles.inputContainer,
-                            emailFocused && styles.inputFocused,
-                        ]}>
-                            <HText
-                                variant="tiny"
-                                color="rgba(255,255,255,0.7)"
-                                style={[
-                                    styles.floatingLabel,
-                                    (emailFocused || email) && styles.floatingLabelActive,
-                                ]}
-                            >
-                                Email
-                            </HText>
-                            <TextInput
-                                style={[styles.input, (emailFocused || email) && { paddingTop: 22 }]}
-                                value={email}
-                                onChangeText={setEmail}
-                                autoCapitalize="none"
-                                keyboardType="email-address"
-                                placeholderTextColor="rgba(255,255,255,0.4)"
-                                onFocus={() => setEmailFocused(true)}
-                                onBlur={() => setEmailFocused(false)}
-                            />
-                        </View>
-
-                        {/* Password input */}
-                        <View style={[
-                            styles.inputContainer,
-                            passFocused && styles.inputFocused,
-                        ]}>
-                            <HText
-                                variant="tiny"
-                                color="rgba(255,255,255,0.7)"
-                                style={[
-                                    styles.floatingLabel,
-                                    (passFocused || password) && styles.floatingLabelActive,
-                                ]}
-                            >
-                                Password
-                            </HText>
-                            <TextInput
-                                style={[styles.input, (passFocused || password) && { paddingTop: 22 }]}
-                                value={password}
-                                onChangeText={setPassword}
-                                secureTextEntry={!showPassword}
-                                placeholderTextColor="rgba(255,255,255,0.4)"
-                                onFocus={() => setPassFocused(true)}
-                                onBlur={() => setPassFocused(false)}
-                            />
-                            <TouchableOpacity
-                                style={styles.eyeButton}
-                                onPress={() => setShowPassword(!showPassword)}
-                            >
-                                <Ionicons
-                                    name={showPassword ? 'eye-off' : 'eye'}
-                                    size={20}
-                                    color="rgba(255,255,255,0.5)"
-                                />
-                            </TouchableOpacity>
-                        </View>
-
-                        {/* Sign In button (matches webapp: bg-[#e50914] h-[40px] rounded-[4px]) */}
+                    <View style={styles.webWrapper}>
+                        {/* Back button */}
                         <TouchableOpacity
-                            style={[styles.signInButton, loading && { opacity: 0.7 }]}
-                            onPress={handleLogin}
-                            disabled={loading}
-                            activeOpacity={0.85}
+                            style={styles.backButton}
+                            onPress={() => router.back()}
                         >
-                            {loading ? (
-                                <ActivityIndicator color="#fff" />
-                            ) : (
-                                <HText variant="bodyBold" color="#fff" bold style={{ fontSize: 16 }}>
-                                    Sign In
-                                </HText>
-                            )}
+                            <Ionicons name="arrow-back" size={24} color="#fff" />
                         </TouchableOpacity>
 
-                        {/* Forgot password link */}
-                        <TouchableOpacity style={styles.forgotButton}>
-                            <HText variant="body" color="#b3b3b3" style={{ fontSize: 13 }}>
-                                Forgot password?
+                        {/* HPRIME branding */}
+                        <View style={{ alignItems: 'center', marginBottom: 48, marginTop: 40 }}>
+                            <Logo width={180} height={48} />
+                        </View>
+
+                        {/* Form card */}
+                        <View style={styles.formCard}>
+                            <HText
+                                variant="h1"
+                                bold
+                                style={{ fontSize: 32, marginBottom: 28 }}
+                            >
+                                Sign In
                             </HText>
-                        </TouchableOpacity>
 
-                        {/* Spacer */}
-                        <View style={{ flex: 1 }} />
-
-                        {/* Bottom text (matches webapp: "New to HPrime? Sign up now.") */}
-                        <View style={styles.bottomSection}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <HText variant="body" color="#737373" style={{ fontSize: 16 }}>
-                                    New to HPrime?{' '}
+                            <View style={[
+                                styles.inputContainer,
+                                emailFocused && styles.inputFocused,
+                            ]}>
+                                <HText
+                                    variant="tiny"
+                                    color="rgba(255,255,255,0.7)"
+                                    style={[
+                                        styles.floatingLabel,
+                                        (emailFocused || email) && styles.floatingLabelActive,
+                                    ]}
+                                >
+                                    Email
                                 </HText>
-                                <Link href="/(auth)/signup" asChild>
-                                    <TouchableOpacity>
-                                        <HText variant="bodyBold" color="#fff" bold style={{ fontSize: 16 }}>
-                                            Sign up now.
-                                        </HText>
-                                    </TouchableOpacity>
-                                </Link>
+                                <TextInput
+                                    style={[styles.input, (emailFocused || email) && { paddingTop: 22 }]}
+                                    value={email}
+                                    onChangeText={setEmail}
+                                    autoCapitalize="none"
+                                    keyboardType="email-address"
+                                    placeholderTextColor="rgba(255,255,255,0.4)"
+                                    onFocus={() => setEmailFocused(true)}
+                                    onBlur={() => setEmailFocused(false)}
+                                />
+                            </View>
+
+                            <View style={[
+                                styles.inputContainer,
+                                passFocused && styles.inputFocused,
+                            ]}>
+                                <HText
+                                    variant="tiny"
+                                    color="rgba(255,255,255,0.7)"
+                                    style={[
+                                        styles.floatingLabel,
+                                        (passFocused || password) && styles.floatingLabelActive,
+                                    ]}
+                                >
+                                    Password
+                                </HText>
+                                <TextInput
+                                    style={[styles.input, (passFocused || password) && { paddingTop: 22 }]}
+                                    value={password}
+                                    onChangeText={setPassword}
+                                    secureTextEntry={!showPassword}
+                                    placeholderTextColor="rgba(255,255,255,0.4)"
+                                    onFocus={() => setPassFocused(true)}
+                                    onBlur={() => setPassFocused(false)}
+                                />
+                                <TouchableOpacity
+                                    style={styles.eyeButton}
+                                    onPress={() => setShowPassword(!showPassword)}
+                                >
+                                    <Ionicons
+                                        name={showPassword ? 'eye-off' : 'eye'}
+                                        size={20}
+                                        color="rgba(255,255,255,0.5)"
+                                    />
+                                </TouchableOpacity>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.signInButton, loading && { opacity: 0.7 }]}
+                                onPress={handleLogin}
+                                disabled={loading}
+                                activeOpacity={0.85}
+                            >
+                                {loading ? (
+                                    <ActivityIndicator color="#fff" />
+                                ) : (
+                                    <HText variant="bodyBold" color="#fff" bold style={{ fontSize: 16 }}>
+                                        Sign In
+                                    </HText>
+                                )}
+                            </TouchableOpacity>
+
+                            <TouchableOpacity style={styles.forgotButton}>
+                                <HText variant="body" color="#b3b3b3" style={{ fontSize: 13 }}>
+                                    Forgot password?
+                                </HText>
+                            </TouchableOpacity>
+
+                            <View style={{ height: 48 }} />
+
+                            <View style={styles.bottomSection}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <HText variant="body" color="#737373" style={{ fontSize: 16 }}>
+                                        New to HPrime?{' '}
+                                    </HText>
+                                    <Link href="/(auth)/signup" asChild>
+                                        <TouchableOpacity>
+                                            <HText variant="bodyBold" color="#fff" bold style={{ fontSize: 16 }}>
+                                                Sign up now.
+                                            </HText>
+                                        </TouchableOpacity>
+                                    </Link>
+                                </View>
                             </View>
                         </View>
                     </View>
@@ -223,8 +213,13 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         flexGrow: 1,
-        paddingHorizontal: 24,
+        alignItems: 'center',
         paddingBottom: 40,
+    },
+    webWrapper: {
+        width: '100%',
+        maxWidth: 450,
+        paddingHorizontal: 24,
     },
     backButton: {
         marginTop: 52,

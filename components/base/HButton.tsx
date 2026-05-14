@@ -1,80 +1,76 @@
 import React from 'react';
-import {
-    TouchableOpacity,
-    View,
-    ActivityIndicator,
-    ViewStyle,
-    TextStyle,
-} from 'react-native';
+import { TouchableOpacity, View, StyleSheet, ActivityIndicator, TextStyle, ViewStyle } from 'react-native';
 import { HText } from './HText';
+import { Colors, R, S } from '../../constants/Theme';
 
 interface HButtonProps {
-    title: string;
-    onPress: () => void;
-    variant?: 'primary' | 'secondary' | 'ghost';
-    icon?: React.ReactNode;
-    loading?: boolean;
-    disabled?: boolean;
-    className?: string;
-    style?: ViewStyle;
-    textColor?: string;
-    textStyle?: TextStyle;
+  title: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  icon?: React.ReactNode;
+  loading?: boolean;
+  disabled?: boolean;
+  style?: ViewStyle;
+  textStyle?: TextStyle;
+  fullWidth?: boolean;
 }
 
-/**
- * Hprime Button — matches the webapp's button styling.
- * Primary = solid white (like webapp Play button)
- * Uses style prop for full control since NativeWind may not be active yet.
- */
 export function HButton({
-    title,
-    onPress,
-    variant = 'primary',
-    icon,
-    loading,
-    disabled,
-    style,
-    textColor,
-    textStyle,
+  title,
+  onPress,
+  variant = 'primary',
+  icon,
+  loading,
+  disabled,
+  style,
+  textStyle,
+  fullWidth,
 }: HButtonProps) {
-    const isPrimary = variant === 'primary';
-    const isGhost = variant === 'ghost';
+  const base = styles[variant];
+  const textColor = variant === 'primary' ? '#000' : '#fff';
 
-    const containerStyle: ViewStyle = {
-        height: 44,
-        borderRadius: 8,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        flexDirection: 'row',
-        backgroundColor: isPrimary ? '#FFFFFF' : isGhost ? 'transparent' : 'rgba(255,255,255,0.15)',
-        ...(style || {}),
-    };
-
-    const resolvedTextColor = textColor || (isPrimary ? '#000' : '#fff');
-
-    return (
-        <TouchableOpacity
-            onPress={onPress}
-            disabled={disabled || loading}
-            activeOpacity={0.8}
-            style={containerStyle}
-        >
-            {loading ? (
-                <ActivityIndicator color={resolvedTextColor} />
-            ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-                    {icon && <View style={{ marginRight: 8 }}>{icon}</View>}
-                    <HText
-                        variant="bodyBold"
-                        color={resolvedTextColor}
-                        bold
-                        style={{ fontSize: 15, ...(textStyle || {}) }}
-                    >
-                        {title}
-                    </HText>
-                </View>
-            )}
-        </TouchableOpacity>
-    );
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled || loading}
+      activeOpacity={0.8}
+      style={[styles.base, base, fullWidth && { alignSelf: 'stretch' }, style]}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={textColor} />
+      ) : (
+        <View style={styles.row}>
+          {icon && <View style={{ marginRight: 8 }}>{icon}</View>}
+          <HText variant="body" bold color={textColor} style={textStyle}>
+            {title}
+          </HText>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
 }
+
+const styles = StyleSheet.create({
+  base: {
+    height: 44,
+    borderRadius: R.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: S.xl,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  primary: {
+    backgroundColor: '#fff',
+  },
+  secondary: {
+    backgroundColor: 'rgba(109,109,110,0.7)',
+  },
+  ghost: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+});

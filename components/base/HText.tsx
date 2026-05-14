@@ -1,48 +1,35 @@
 import React from 'react';
-import { Text, TextProps, StyleSheet, TextStyle } from 'react-native';
-import { Colors, Typography } from '../../constants/Theme';
+import { Text, TextProps, TextStyle } from 'react-native';
+import { Colors, T } from '../../constants/Theme';
 
-export type TextVariant = keyof typeof Typography;
+type Variant = keyof typeof T;
 
 interface HTextProps extends TextProps {
-    variant?: TextVariant;
-    color?: string;
-    align?: 'left' | 'center' | 'right';
-    bold?: boolean;
-    opacity?: number;
-    className?: string;
+  variant?: Variant;
+  color?: string;
+  align?: 'left' | 'center' | 'right';
+  bold?: boolean;
+  children?: React.ReactNode;
 }
 
-/**
- * Hprime Standard Typography Component
- * Ensures consistent font sizes and weights across the app.
- */
-export function HText({ 
-    variant = 'body', 
-    color, 
-    align = 'left', 
-    bold,
-    opacity,
-    style, 
-    children, 
-    ...props 
+export function HText({
+  variant = 'body',
+  color,
+  align = 'left',
+  bold,
+  style,
+  children,
+  ...props
 }: HTextProps) {
-    
-    const baseStyle = Typography[variant];
-    
-    const customStyle: TextStyle = {
-        color: color || Colors.textPrimary,
-        textAlign: align,
-        opacity: opacity,
-    };
-
-    if (bold) {
-        customStyle.fontWeight = '700';
-    }
-
-    return (
-        <Text style={[baseStyle, customStyle, style]} {...props}>
-            {children}
-        </Text>
-    );
+  const base = T[variant] as TextStyle;
+  const override: TextStyle = {
+    color: color ?? Colors.textPrimary,
+    textAlign: align,
+    fontFamily: bold ? 'NetflixSans-Bold' : (base.fontFamily || 'NetflixSans-Regular'),
+  };
+  return (
+    <Text style={[base, override, style]} {...props}>
+      {children}
+    </Text>
+  );
 }

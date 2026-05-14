@@ -1,8 +1,20 @@
 import { useState, useEffect } from 'react';
+import Constants from 'expo-constants';
 import { setApiBaseUrl } from '../lib/api';
 
-// Pointing to Hosted Backend
+// Pointing to Local Backend for dev
+const getLocalIp = () => {
+    // Expo Go / Dev Client: Try to get host machine IP
+    const hostUri = Constants.expoConfig?.hostUri || Constants.dbgHost || '';
+    const host = hostUri.split(':')[0];
+    if (host) return host;
+    
+    // Fallback for Android Emulator
+    return '10.0.2.2';
+};
+
 const FALLBACK_CONFIG_URL = `https://hprime-backend.onrender.com/api/config`;
+// const FALLBACK_CONFIG_URL = __DEV__ ? `http://${getLocalIp()}:3000/api/config` : `https://hprime-backend.onrender.com/api/config`;
 
 export interface AppConfig {
     maintenance: { enabled: boolean; message?: string };
@@ -25,9 +37,15 @@ export function useAppConfig() {
                 if (!res.ok) throw new Error('Failed to fetch config');
                 const data = await res.json();
                 
-                if (data.apiBaseUrl && !data.apiBaseUrl.includes('localhost')) {
+                // Only accept HTTPS production URLs — never local/emulator addresses
+                const LOCAL_PATTERNS = ['localhost', '127.0.0.1', '10.0.2.2', '192.168.'];
+                const isLocalUrl = (url: string) => LOCAL_PATTERNS.some(p => url.includes(p));
+                
+                // Allow local URLs in development
+                if (data.apiBaseUrl && (__DEV__ || !isLocalUrl(data.apiBaseUrl))) {
                     setApiBaseUrl(data.apiBaseUrl);
                 }
+
                 
                 setConfig(data);
             } catch (e) {

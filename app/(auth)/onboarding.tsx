@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '../../lib/api';
 import { router } from 'expo-router';
 import { HText } from '../../components/base/HText';
+import { Logo } from '../../components/Logo';
 
 const GENRES = [
     { id: 28, name: 'Action' },
@@ -90,15 +91,9 @@ export default function OnboardingScreen() {
                 keyboardShouldPersistTaps="handled"
             >
                 {/* HPRIME branding */}
-                <HText
-                    variant="h2"
-                    color="#e50914"
-                    bold
-                    align="center"
-                    style={{ fontSize: 24, letterSpacing: 2, marginBottom: 32 }}
-                >
-                    HPRIME
-                </HText>
+                <View style={{ alignItems: 'center', marginBottom: 32 }}>
+                    <Logo width={160} height={40} />
+                </View>
 
                 <HText variant="h1" bold style={{ fontSize: 28, lineHeight: 34, marginBottom: 8 }}>
                     Set up your profile

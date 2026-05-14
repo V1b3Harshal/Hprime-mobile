@@ -1,200 +1,286 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { ScrollView, RefreshControl, View, StatusBar, StyleSheet } from 'react-native';
+// REFRESHED_BY_ANTIGRAVITY_AT_0136
+import React, { useRef, useCallback, useState, useMemo, useEffect } from 'react';
+import {
+  Animated,
+  RefreshControl,
+  View,
+  StatusBar,
+  StyleSheet,
+  TouchableOpacity,
+  Platform,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { FlashList } from '@shopify/flash-list';
+import { TopHeader } from '../../components/layout/TopHeader';
+import { HeroCarousel } from '../../components/HeroCarousel';
 import { ContentRow } from '../../components/ContentRow';
-import { FeaturedHero } from '../../components/FeaturedHero';
-import { CategoryScroll } from '../../components/CategoryScroll';
 import { Top10Row } from '../../components/Top10Row';
-import { MediaItem } from '../../components/ContentCard';
 import { HText } from '../../components/base/HText';
-import { api } from '../../lib/api';
-import { useAppConfig } from '../../hooks/useAppConfig';
-import { useTVRemote } from '../../hooks/useTVRemote';
-import { LinearGradient } from 'expo-linear-gradient';
+import { HomeSkeleton } from '../../components/skeletons/HomeSkeleton';
+import { useHomeContent } from '../../hooks/useHomeContent';
+import { Colors, S } from '../../constants/Theme';
+
+const CATEGORIES = [
+  { id: 'All', icon: 'grid-outline' as const },
+  { id: 'Movies', icon: 'ticket-outline' as const },
+  { id: 'TV Shows', icon: 'play-circle-outline' as const },
+  { id: 'My List', icon: 'heart-outline' as const },
+];
 
 export default function HomeScreen() {
-    const { config } = useAppConfig();
-    useTVRemote({ isRoot: true });
-    const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
+  const scrollY = useRef(new Animated.Value(0)).current;
 
-    const [continueWatching, setContinueWatching] = useState<MediaItem[]>([]);
-    const [trendingMovies, setTrendingMovies] = useState<MediaItem[]>([]);
-    const [trendingTv, setTrendingTv] = useState<MediaItem[]>([]);
-    const [recentlyWatched, setRecentlyWatched] = useState<MediaItem[]>([]);
-    const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState<string>('All');
+  const bgAnim = useRef(new Animated.Value(0)).current;
 
-    const fetchData = async () => {
-        try {
-            const [cwRes, rwRes] = await Promise.all([
-                api.get('/v1/user/continue-watching').catch(() => ({ data: [] })),
-                api.get('/v1/user/recently-watched').catch(() => ({ data: [] }))
-            ]);
+  const {
+    trendingMovies,
+    trendingTv,
+    continueWatching,
+    userFavorites,
+    netflixOriginals,
+    amazonPrime,
+    hboMax,
+    appleTv,
+    topRatedMovies,
+    topRatedTv,
+    loading,
+    refresh
+  } = useHomeContent();
 
-            setContinueWatching(cwRes.data || []);
-            setRecentlyWatched(rwRes.data || []);
+  const [refreshing, setRefreshing] = useState(false);
 
-            const workerBase = 'https://content-proxy.v1b3-content.workers.dev';
+  useEffect(() => {
+    const indices: Record<string, number> = { 'All': 0, 'Movies': 1, 'TV Shows': 2, 'My List': 3 };
+    const targetIndex = indices[activeCategory] ?? 0;
 
-            const [moviesRes, tvRes] = await Promise.all([
-                fetch(`${workerBase}/trending/movie/week`).then(r => r.json()).catch(() => ({ results: [] })),
-                fetch(`${workerBase}/trending/tv/week`).then(r => r.json()).catch(() => ({ results: [] }))
-            ]);
+    Animated.timing(bgAnim, {
+      toValue: targetIndex,
+      duration: 500,
+      useNativeDriver: false,
+    }).start();
+  }, [activeCategory, bgAnim]);
 
-            const normalizeItems = (items: any[]) => items.map((item: any) => ({
-                ...item,
-                poster_path: item.posterPath || item.poster_path,
-                backdrop_path: item.backdropPath || item.backdrop_path,
-                title: item.title || item.name,
-            }));
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }, [refresh]);
 
-            const movieResults = moviesRes.results || [];
-            const tvResults = tvRes.results || [];
+  const isEmpty = !loading &&
+    trendingMovies.length === 0 &&
+    trendingTv.length === 0 &&
+    continueWatching.length === 0 &&
+    userFavorites.length === 0;
 
-            setTrendingMovies(normalizeItems(movieResults));
-            setTrendingTv(normalizeItems(tvResults));
-        } catch (e) {
-            console.error("Home fetch error:", e);
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    };
+  const bgColor = bgAnim.interpolate({
+    inputRange: [0, 1, 2, 3],
+    outputRange: [
+      '#121212',
+      '#1A0507',
+      '#121616',
+      '#1A1412',
+    ],
+  });
 
-    useEffect(() => {
-        if (config) fetchData();
-    }, [config]);
+  const rows = useMemo(() => {
+    const data: any[] = [];
+    
+    if (activeCategory === 'All') {
+      if (continueWatching.length > 0) data.push({ type: 'row', title: 'Continue Watching', items: continueWatching, variant: 'landscape' });
+      data.push({ type: 'top10', title: 'Top 10 Today', items: trendingMovies, mediaType: 'movie' });
+      if (netflixOriginals.length > 0) data.push({ type: 'row', title: 'Netflix Originals', items: netflixOriginals, mediaType: 'tv' });
+      if (trendingTv.length > 0) data.push({ type: 'row', title: 'Trending TV Shows', items: trendingTv, mediaType: 'tv' });
+      if (amazonPrime.length > 0) data.push({ type: 'row', title: 'Amazon Prime', items: amazonPrime, mediaType: 'movie' });
+      if (hboMax.length > 0) data.push({ type: 'row', title: 'HBO Max', items: hboMax, mediaType: 'tv' });
+      if (appleTv.length > 0) data.push({ type: 'row', title: 'Apple TV+', items: appleTv, mediaType: 'tv' });
+    } else if (activeCategory === 'Movies') {
+      data.push({ type: 'top10', title: 'Top Movies', items: trendingMovies, mediaType: 'movie' });
+      if (topRatedMovies.length > 0) data.push({ type: 'row', title: 'Top Rated', items: topRatedMovies, mediaType: 'movie' });
+    } else if (activeCategory === 'TV Shows') {
+      data.push({ type: 'top10', title: 'Top TV Shows', items: trendingTv, mediaType: 'tv' });
+      if (topRatedTv.length > 0) data.push({ type: 'row', title: 'Top Rated', items: topRatedTv, mediaType: 'tv' });
+    } else if (activeCategory === 'My List') {
+      if (continueWatching.length > 0) data.push({ type: 'row', title: 'Continue Watching', items: continueWatching.slice(0, 10), variant: 'landscape' });
+      const favMovies = userFavorites.filter(f => f.media_type === 'movie');
+      const favTv = userFavorites.filter(f => f.media_type === 'tv');
+      if (favMovies.length > 0) data.push({ type: 'row', title: 'Favorite Movies', items: favMovies });
+      if (favTv.length > 0) data.push({ type: 'row', title: 'Favorite TV Shows', items: favTv });
+      
+      if (data.length === 0) {
+        data.push({ type: 'empty' });
+      }
+    }
+    
+    return data;
+  }, [activeCategory, trendingMovies, trendingTv, continueWatching, userFavorites, netflixOriginals, amazonPrime, hboMax, appleTv, topRatedMovies, topRatedTv]);
 
-    const onRefresh = useCallback(() => {
-        setRefreshing(true);
-        fetchData();
-    }, [config]);
-
-    const isEmpty = !loading &&
-        continueWatching.length === 0 &&
-        trendingMovies.length === 0 &&
-        trendingTv.length === 0;
-
-    return (
-        <View style={styles.root}>
-            <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-
-            {/* Floating Header — matches webapp's absolute top-0 header with gradient */}
-            <View style={styles.floatingHeader}>
-                <LinearGradient
-                    colors={['rgba(0,0,0,0.9)', 'rgba(0,0,0,0.5)', 'transparent']}
-                    style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.headerContent}>
-                    {/* HPRIME brand text (matches webapp logo in header) */}
-                    <HText
-                        variant="h3"
-                        color="#e50914"
-                        bold
-                        style={{ fontSize: 20, letterSpacing: 1 }}
-                    >
-                        HPRIME
-                    </HText>
-                </View>
-                <CategoryScroll />
-            </View>
-
-            <ScrollView
-                style={styles.scrollView}
-                showsVerticalScrollIndicator={false}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={onRefresh}
-                        tintColor="#e50914"
-                        colors={["#e50914"]}
-                        progressViewOffset={100}
-                    />
-                }
-            >
-                {isEmpty ? (
-                    <View style={styles.emptyState}>
-                        <HText variant="h2" align="center" style={{ marginBottom: 12 }}>
-                            Hprime
-                        </HText>
-                        <HText variant="body" align="center" color="#b3b3b3">
-                            The Entire World of Cinema, All in One Place.
-                        </HText>
-                        <HText variant="body" align="center" color="#666" style={{ marginTop: 8 }}>
-                            Pull down to refresh and discover content.
-                        </HText>
-                    </View>
-                ) : (
-                    <View>
-                        {/* Hero — full-bleed like the webapp */}
-                        {trendingMovies.length > 0 && (
-                            <FeaturedHero item={trendingMovies[0]} type="movie" />
-                        )}
-
-                        {/* Content Rows — stacked like webapp's browse-client */}
-                        <View style={styles.contentSection}>
-                            {continueWatching.length > 0 && (
-                                <ContentRow title="Continue Watching" items={continueWatching} loading={loading} />
-                            )}
-
-                            <ContentRow
-                                title="Trending Movies"
-                                items={trendingMovies.slice(1)}
-                                type="movie"
-                                loading={loading}
-                            />
-
-                            <Top10Row title="Top 10 Today" items={trendingMovies} type="movie" />
-
-                            <ContentRow
-                                title="Trending TV Shows"
-                                items={trendingTv}
-                                type="tv"
-                                loading={loading}
-                            />
-
-                            {recentlyWatched.length > 0 && (
-                                <ContentRow title="Recently Watched" items={recentlyWatched} loading={loading} />
-                            )}
-                        </View>
-                    </View>
-                )}
-
-                {/* Bottom spacing for tab bar */}
-                <View style={{ height: 80 }} />
-            </ScrollView>
+  const renderRow = useCallback(({ item }: { item: any }) => {
+    if (item.type === 'empty') {
+      return (
+        <View style={styles.emptyListContainer}>
+          <Ionicons name="heart-outline" size={64} color="rgba(255,255,255,0.1)" />
+          <HText variant="h3" style={{ marginTop: 24 }}>Your List is Empty</HText>
+          <HText variant="body" color={Colors.textSecondary} style={{ marginTop: 8, textAlign: 'center', maxWidth: 280 }}>
+            When you find a movie or TV show you love, hit the heart icon to add it to your list.
+          </HText>
         </View>
+      );
+    }
+    
+    if (item.type === 'top10') {
+      return <Top10Row title={item.title} items={item.items} type={item.mediaType} />;
+    }
+    
+    return (
+      <ContentRow 
+        title={item.title} 
+        items={item.items} 
+        type={item.mediaType} 
+        variant={item.variant} 
+      />
     );
+  }, []);
+
+  const ListHeader = useMemo(() => (
+    <View style={styles.webContainer}>
+      {trendingMovies.length > 0 && (
+        <HeroCarousel items={trendingMovies} type="movie" />
+      )}
+
+      <View style={styles.categoriesWrap}>
+        <View style={styles.categoriesGrid}>
+          {CATEGORIES.map((cat) => (
+            <TouchableOpacity
+              key={cat.id}
+              style={styles.chip}
+              onPress={() => setActiveCategory(cat.id)}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={activeCategory === cat.id ? cat.icon.replace('-outline', '') as any : cat.icon}
+                size={22}
+                color={activeCategory === cat.id ? '#fff' : Colors.textSecondary}
+              />
+              <HText
+                variant="tiny"
+                bold
+                color={activeCategory === cat.id ? '#fff' : Colors.textSecondary}
+                style={{ marginTop: 4 }}
+              >
+                {cat.id}
+              </HText>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+      <View style={styles.rowsTopBorder} />
+    </View>
+  ), [trendingMovies, activeCategory]);
+
+  if (loading && !refreshing) {
+    return <HomeSkeleton />;
+  }
+
+  if (isEmpty) {
+    return (
+      <View style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
+        <HText variant="h2" align="center">Hprime</HText>
+        <HText variant="body" color={Colors.textSecondary} align="center" style={{ marginTop: S.sm }}>
+          No content available. Pull down to refresh.
+        </HText>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+
+      <TopHeader scrollY={scrollY} />
+
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bgColor, zIndex: -1 }]} />
+
+      <FlashList
+        data={rows}
+        renderItem={renderRow}
+        ListHeaderComponent={ListHeader}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false }
+        )}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.red}
+            colors={[Colors.red]}
+            progressViewOffset={100}
+          />
+        }
+        contentContainerStyle={{
+          paddingBottom: insets.bottom + 100,
+        }}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-    root: {
-        flex: 1,
-        backgroundColor: '#000',
-    },
-    floatingHeader: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 50,
-        paddingTop: 48,
-        paddingBottom: 12,
-    },
-    headerContent: {
-        paddingHorizontal: 16,
-        marginBottom: 10,
-    },
-    scrollView: {
-        flex: 1,
-    },
-    emptyState: {
-        flex: 1,
-        padding: 32,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginTop: 200,
-    },
-    contentSection: {
-        marginTop: -16, // Pull content up slightly to overlap hero fade
-        paddingBottom: 24,
-    },
+  root: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  webContainer: {
+    flex: 1,
+    maxWidth: Platform.OS === 'web' ? 1200 : '100%',
+    alignSelf: 'center',
+    width: '100%',
+  },
+  categoriesWrap: {
+    paddingTop: 16,
+    paddingBottom: 8,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  categoriesGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingHorizontal: 8,
+  },
+  chip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  rows: {
+    flex: 1,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 24,
+    zIndex: 2,
+  },
+  rowsTopBorder: {
+    height: 4,
+    width: 40,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  emptyListContainer: {
+    paddingTop: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
 });

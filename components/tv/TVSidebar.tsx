@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
     View, Text, TouchableOpacity, StyleSheet,
-    Animated, Dimensions
+    Animated, Dimensions, Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, usePathname } from 'expo-router';
@@ -110,7 +110,7 @@ function SidebarItem({ item, isActive, isExpanded, onFocus, onBlur, onPress, ind
         Animated.spring(scaleAnim, {
             toValue: 1.05,
             friction: 8,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
         }).start();
     }, [onFocus, scaleAnim]);
 
@@ -120,7 +120,7 @@ function SidebarItem({ item, isActive, isExpanded, onFocus, onBlur, onPress, ind
         Animated.spring(scaleAnim, {
             toValue: 1,
             friction: 8,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
         }).start();
     }, [onBlur, scaleAnim]);
 

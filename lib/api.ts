@@ -3,10 +3,51 @@ import * as Device from 'expo-device';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 
-// Switching to Hosted Backend for stability and real data
+export interface MediaItem {
+  id: number | string;
+  title?: string;
+  name?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  vote_average?: number;
+  content_id?: number | string;
+  content_type?: 'movie' | 'tv';
+  media_type?: string;
+  overview?: string;
+  release_date?: string;
+  first_air_date?: string;
+  vote_count?: number;
+  progress?: number; // 0–1 for continue watching
+  logo_path?: string | null;
+  is_favorite?: boolean;
+}
+
+import Constants from 'expo-constants';
+
+// Automatic Local IP Detection for physical devices
+const getBaseUrl = () => {
+    if (Platform.OS === 'web') return 'http://localhost:3000';
+    
+    // Expo Go / Dev Client: Try to get host machine IP
+    const hostUri = Constants.expoConfig?.hostUri || Constants.dbgHost || '';
+    const host = hostUri.split(':')[0];
+    
+    if (host) return `http://${host}:3000`;
+    
+    // Emulator Fallbacks
+    return Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+};
+
 let BASE_URL = `https://hprime-backend.onrender.com`;
+// let BASE_URL = getBaseUrl();
 
 export function setApiBaseUrl(url: string) {
+    // On web, we always want localhost for local development, never the emulator alias 10.0.2.2
+    if (Platform.OS === 'web' && url.includes('10.0.2.2')) {
+        console.log('[API] Ignoring emulator URL on web, keeping localhost');
+        return;
+    }
+    
     if (url.startsWith('http')) {
         BASE_URL = url;
     } else {
@@ -61,3 +102,17 @@ export const api = {
         return data;
     }
 };
+
+// ─────────────────────────────────────────────────────────
+// Media Helpers
+// ─────────────────────────────────────────────────────────
+
+export function getTmdbImage(path: string | null | undefined, size: 'w342' | 'w500' | 'w780' | 'w1280' | 'original' = 'w500') {
+  if (!path) return null;
+  return `https://image.tmdb.org/t/p/${size}${path}`;
+}
+
+export function getMediaTitle(media: any, type: 'movie' | 'tv') {
+  if (!media) return '';
+  return type === 'movie' ? media.title || media.name : media.name || media.title;
+}

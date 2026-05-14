@@ -1,67 +1,58 @@
-import React from 'react';
-import { ScrollView, TouchableOpacity, View, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { HText } from './base/HText';
+import { Colors, S, R } from '../constants/Theme';
 
-const CATEGORIES = [
-    'TV Shows',
-    'Movies',
-    'Anime',
-    'My List',
-];
+const CATEGORIES = ['All', 'Movies', 'TV Shows', 'Anime', 'My List'];
 
-/**
- * CategoryScroll — matches the webapp SiteHeader navigation style.
- * Pill-style buttons with transparent bg + subtle white border,
- * overlaid on top of the hero content.
- */
 export function CategoryScroll() {
-    return (
-        <View style={styles.container}>
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
+  const [active, setActive] = useState('All');
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.scroll}
+    >
+      {CATEGORIES.map((cat) => {
+        const isActive = cat === active;
+        return (
+          <TouchableOpacity
+            key={cat}
+            onPress={() => setActive(cat)}
+            style={[styles.pill, isActive && styles.pillActive]}
+            activeOpacity={0.7}
+          >
+            <HText
+              variant="caption"
+              bold
+              color={isActive ? '#fff' : Colors.textSecondary}
             >
-                {CATEGORIES.map((cat) => (
-                    <TouchableOpacity
-                        key={cat}
-                        style={styles.pill}
-                        activeOpacity={0.7}
-                    >
-                        <HText
-                            variant="body"
-                            color="#fff"
-                            bold
-                            style={styles.pillText}
-                        >
-                            {cat}
-                        </HText>
-                    </TouchableOpacity>
-                ))}
-            </ScrollView>
-        </View>
-    );
+              {cat}
+            </HText>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        width: '100%',
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        gap: 8,
-    },
-    pill: {
-        height: 32,
-        paddingHorizontal: 16,
-        borderRadius: 100,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.20)',
-        backgroundColor: 'rgba(255,255,255,0.08)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    pillText: {
-        fontSize: 13,
-    },
+  scroll: {
+    paddingHorizontal: Platform.OS === 'web' ? 0 : S.lg,
+    gap: S.sm,
+    paddingBottom: S.xs,
+  },
+  pill: {
+    paddingHorizontal: S.md,
+    paddingVertical: S.xs + 2,
+    borderRadius: R.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  pillActive: {
+    backgroundColor: Colors.red,
+    borderColor: Colors.red,
+  },
 });

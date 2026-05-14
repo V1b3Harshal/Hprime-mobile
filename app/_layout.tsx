@@ -1,60 +1,195 @@
-import "../global.css";
+import '../global.css';
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { useAppConfig } from '../hooks/useAppConfig';
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, LogBox, Platform, Animated } from 'react-native';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+
+LogBox.ignoreLogs([
+  'props.pointerEvents is deprecated',
+  'shadow* style props are deprecated',
+  'useNativeDriver is not supported',
+  '[expo-notifications] Listening to push token changes',
+]);
+
+if (Platform.OS === 'web') {
+  const originalWarn = console.warn;
+  console.warn = (...args: any[]) => {
+    if (typeof args[0] === 'string' && args[0].includes('props.pointerEvents is deprecated')) return;
+    originalWarn.apply(console, args);
+  };
+}
 import { usePushNotifications } from '../hooks/usePushNotifications';
-import { supabase } from '../lib/supabase';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { useAppConfig } from '../hooks/useAppConfig';
+import { Colors } from '../constants/Theme';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LDRLoader } from '../components/LDRLoader';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 2,
+    },
+  },
+});
+
+// Prevent the splash screen from auto-hiding before asset loading is complete.
+SplashScreen.preventAutoHideAsync();
+
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ *  ROOT LAYOUT — "Cinematic Noir" Entry System
+ * ═══════════════════════════════════════════════════════════════════
+ * 
+ *  Architecture (Netflix Pattern):
+ *  ┌─────────────────────────────────┐
+ *  │  GestureHandlerRootView         │
+ *  │  ├── QueryClientProvider        │
+ *  │  │   └── Stack Navigator        │  ← Content loads silently underneath
+ *  │  │       ├── index (auth check) │
+ *  │  │       ├── (tabs)             │
+ *  │  │       └── ...                │
+ *  │  └── CINEMATIC OVERLAY (z:9999) │  ← LDRLoader sits ON TOP of everything
+ *  │      └── LDRLoader              │     Fades out when ready
+ *  └─────────────────────────────────┘
+ * 
+ *  The overlay is NEVER unmounted during route transitions.
+ *  It is mounted once, plays the full cinematic sequence, and 
+ *  fades out smoothly after a minimum duration. This eliminates
+ *  the "glitch/restart" caused by component remounting.
+ * ═══════════════════════════════════════════════════════════════════
+ */
+
+// Minimum time the cinematic sequence must play (in ms)
+const MIN_CINEMATIC_DURATION = 4000;
 
 export default function RootLayout() {
-    const { config, loading: configLoading } = useAppConfig();
-    usePushNotifications();
-    const [sessionLoading, setSessionLoading] = useState(true);
-    const [hasSession, setHasSession] = useState(false);
+  usePushNotifications();
+  const { config } = useAppConfig();
 
-    useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session } }: any) => {
-            setHasSession(!!session);
-            setSessionLoading(false);
+  // ── Cinematic Overlay State ──
+  const [showOverlay, setShowOverlay] = useState(true);
+  const [isAppReady, setIsAppReady] = useState(false);
+  const overlayOpacity = useRef(new Animated.Value(1)).current;
+
+  const [fontsLoaded, fontError] = useFonts({
+    'NetflixSans-Regular': require('../assets/fonts/NetflixSans-Regular.otf'),
+    'NetflixSans-Medium': require('../assets/fonts/NetflixSans-Medium.otf'),
+    'NetflixSans-Bold': require('../assets/fonts/NetflixSans-Bold.otf'),
+    'NetflixSans-Light': require('../assets/fonts/NetflixSans-Light.otf'),
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync();
+      
+      // Sequential Boot: Dedicate 100% resources to the cinematic intro for 4s.
+      // Do not mount the heavy app components in the background.
+      const timer = setTimeout(() => {
+        // 1. Mount the heavy React Navigation Stack and data providers
+        setIsAppReady(true);
+
+        // 2. Smoothly dissolve the loader
+        Animated.timing(overlayOpacity, {
+          toValue: 0,
+          duration: 800,
+          useNativeDriver: true,
+        }).start(() => {
+          setShowOverlay(false); // Kill overlay completely
         });
+      }, MIN_CINEMATIC_DURATION);
 
-        const { data: authListener } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-            setHasSession(!!session);
-        });
-
-        return () => {
-            authListener.subscription.unsubscribe();
-        };
-    }, []);
-
-    if (configLoading || sessionLoading) {
-        return (
-            <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#e50914" />
-                <Text style={{ color: '#fff', marginTop: 16 }}>Connecting to Hprime...</Text>
-            </View>
-        );
+      return () => clearTimeout(timer);
     }
+  }, [fontsLoaded, fontError]);
 
-    if (config?.maintenance?.enabled) {
-        return (
-            <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-                <Text style={{ color: '#e50914', fontSize: 24, fontWeight: 'bold', marginBottom: 16 }}>Maintenance</Text>
-                <Text style={{ color: '#aaa', textAlign: 'center' }}>
-                    {config.maintenance.message || "We're currently down for maintenance. Please check back later."}
-                </Text>
-            </View>
-        );
-    }
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
+  if (config?.maintenance?.enabled) {
     return (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="(auth)/login" options={{ animation: 'fade' }} />
-            <Stack.Screen name="(auth)/signup" options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="(auth)/onboarding" />
-            <Stack.Screen name="media/[id]" options={{ animation: 'slide_from_right' }} />
-        </Stack>
+      <View style={styles.maintenance}>
+        <Text style={styles.maintenanceTitle}>Maintenance</Text>
+        <Text style={styles.maintenanceText}>
+          {config.maintenance.message || "We're down for maintenance. Check back soon."}
+        </Text>
+      </View>
     );
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000' }}>
+      {/* 
+        SEQUENTIAL MOUNTING:
+        The heavy Stack and QueryClient only mount AFTER the 4s animation completes.
+        This prevents the JS thread from freezing the cinematic intro.
+      */}
+      {isAppReady && (
+        <QueryClientProvider client={queryClient}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: Colors.bg },
+              animation: 'fade',
+            }}
+          >
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="(auth)/login" options={{ animation: 'fade' }} />
+              <Stack.Screen name="(auth)/signup" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="(auth)/onboarding" options={{ animation: 'fade' }} />
+              <Stack.Screen name="media/[id]" options={{ animation: 'fade' }} />
+              <Stack.Screen name="media/player" options={{ animation: 'fade' }} />
+              <Stack.Screen name="test-loader" options={{ animation: 'fade' }} />
+          </Stack>
+        </QueryClientProvider>
+      )}
+
+      {/* ═══ CINEMATIC OVERLAY ═══ */}
+      {showOverlay && (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.overlay,
+            { opacity: overlayOpacity },
+          ]}
+          pointerEvents="none"
+        >
+          <LDRLoader />
+        </Animated.View>
+      )}
+    </GestureHandlerRootView>
+  );
 }
+
+const styles = StyleSheet.create({
+  maintenance: {
+    flex: 1,
+    backgroundColor: Colors.bg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  maintenanceTitle: {
+    color: Colors.red,
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  maintenanceText: {
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  overlay: {
+    backgroundColor: '#000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 9999,
+    elevation: 9999,
+  },
+});

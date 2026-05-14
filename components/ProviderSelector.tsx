@@ -2,6 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HText } from './base/HText';
+import { Colors, R } from '../constants/Theme';
 
 interface ProviderInfo {
     active: boolean;
@@ -25,23 +26,33 @@ export function ProviderSelector({ providers, currentProvider, onSelect, onFixSt
     const activeProviders = Object.entries(providers).filter(([_, v]) => v.active);
 
     return (
-        <View className="px-4 py-3">
-            <View className="flex-row justify-between items-center mb-3">
-                <HText variant="subtitle" className="font-bold">Source</HText>
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <HText variant="subtitle" bold>Source</HText>
                 <TouchableOpacity 
-                    className="flex-row items-center gap-1.5 bg-[#e5091426] px-3 py-1.5 rounded-full border border-[#e509144d]" 
+                    style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        backgroundColor: 'rgba(229, 9, 20, 0.15)',
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: R.pill,
+                        borderWidth: 1,
+                        borderColor: 'rgba(229, 9, 20, 0.3)',
+                    }}
                     onPress={onFixStream} 
                     // @ts-ignore
                     isTVSelectable={true} 
                     accessible={true} 
                     accessibilityLabel="Fix Stream"
                 >
-                    <Ionicons name="refresh" size={16} color="#e50914" />
-                    <HText className="text-netflix-red text-[13px] font-semibold">Fix Stream</HText>
+                    <Ionicons name="refresh-outline" size={14} color={Colors.red} />
+                    <HText variant="tiny" bold color={Colors.red}>Fix Stream</HText>
                 </TouchableOpacity>
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2.5">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
                 {activeProviders.map(([key, info]) => {
                     const isSelected = key === currentProvider;
                     const meta = PROVIDER_LABELS[key] || { label: key, icon: 'cube-outline' };
@@ -49,7 +60,17 @@ export function ProviderSelector({ providers, currentProvider, onSelect, onFixSt
                     return (
                         <TouchableOpacity
                             key={key}
-                            className={`flex-row items-center gap-2 px-4 py-2.5 rounded-full border ${isSelected ? "bg-netflix-red border-netflix-red" : "bg-[#1a1a1a] border-[#333]"}`}
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 8,
+                                borderRadius: R.pill,
+                                borderWidth: 1,
+                                borderColor: isSelected ? Colors.red : 'rgba(255,255,255,0.15)',
+                                backgroundColor: isSelected ? Colors.red : 'rgba(255,255,255,0.08)',
+                                paddingHorizontal: 16,
+                                paddingVertical: 10,
+                            }}
                             onPress={() => onSelect(key)}
                             // @ts-ignore
                             isTVSelectable={true}
@@ -60,14 +81,22 @@ export function ProviderSelector({ providers, currentProvider, onSelect, onFixSt
                             <Ionicons
                                 name={meta.icon as keyof typeof Ionicons.glyphMap}
                                 size={16}
-                                color={isSelected ? '#fff' : '#aaa'}
+                                color={isSelected ? '#fff' : 'rgba(255,255,255,0.5)'}
                             />
-                            <HText className={`text-sm font-semibold ${isSelected ? "text-white" : "text-[#aaa]"}`}>
+                            <HText variant="caption" bold color={isSelected ? "#fff" : "rgba(255,255,255,0.5)"}>
                                 {meta.label}
                             </HText>
                             {info.mode === 'proxy' && (
-                                <View className="bg-white/15 w-[18px] h-[18px] rounded-full justify-center items-center">
-                                    <HText className="text-[#aaa] text-[10px] font-bold">P</HText>
+                                <View style={{
+                                    backgroundColor: 'rgba(255,255,255,0.15)',
+                                    width: 18,
+                                    height: 18,
+                                    borderRadius: 9,
+                                    justifyContent: 'center',
+                                    alignItems: 'center',
+                                    marginLeft: 4,
+                                }}>
+                                    <HText variant="tiny" bold color="rgba(255,255,255,0.6)" style={{ fontSize: 9 }}>P</HText>
                                 </View>
                             )}
                         </TouchableOpacity>

@@ -1,15 +1,52 @@
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/preflight.css" layer(base);
-@import "tailwindcss/utilities.css";
+@import "tailwindcss";
 
-@import "nativewind/theme";
+:root {
+  /* Colors */
+  --color-netflix-red: #E50914;
+  --color-netflix-red-dark: #B20710;
+  --color-netflix-black: #000000;
+  --color-netflix-surface: #161616;
+  --color-netflix-card: #161616;
+  --color-netflix-elevated: #1F1F1F;
+  --color-netflix-border: #232323;
+  --color-netflix-border-lt: #333333;
+  --color-netflix-match: #46D369;
+  --color-netflix-muted: #808080;
+  --color-netflix-dim: #A9A9A9;
+  --color-netflix-dimmer: #555555;
 
-/* Hprime Custom Theme */
-@theme {
-  --color-netflix-bg: #0f0f0f;
-  --color-netflix-card: #262626;
-  --color-netflix-red: #e50914;
-  --color-netflix-red-hover: #c11119;
-  --color-netflix-gray: #b3b3b3;
-  --color-netflix-border: #404040;
+  /* Typography */
+  --font-netflix: NetflixSans-Regular;
+  --font-netflix-medium: NetflixSans-Medium;
+  --font-netflix-bold: NetflixSans-Bold;
+  --font-netflix-light: NetflixSans-Light;
+
+  --font-size-hero: 32px;
+  --font-size-section: 24px;
+  --font-size-card: 16px;
+  --font-size-meta: 14px;
+  --font-size-badge: 12px;
+  --font-size-caption: 14px;
+
+  --spacing-screen: 16px;
+  --spacing-row: 48px;
+  --spacing-tab: 60px;
+  --spacing-hero: 104px;
+
+  --radius-card: 8px;
+  --radius-pill: 100px;
+  --radius-avatar: 8px;
+  --radius-badge: 4px;
+}
+
+/* ── Custom utilities ──── */
+@layer utilities {
+  .text-stroke-card {
+    -webkit-text-stroke: 2px #444;
+    text-stroke: 2px #444;
+  }
+
+  .tracking-widest-sm {
+    letter-spacing: 0.15em;
+  }
 }

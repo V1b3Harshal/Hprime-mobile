@@ -1,114 +1,267 @@
-import React from 'react';
-import { TouchableOpacity, Image, View, StyleSheet } from 'react-native';
+import React, { useState, useEffect, memo, useRef } from 'react';
+import {
+  TouchableOpacity,
+  View,
+  StyleSheet,
+  Platform,
+  Animated,
+  GestureResponderEvent,
+  Image,
+} from 'react-native';
 import { useRouter } from 'expo-router';
-import { IS_TV, TV } from '../hooks/useTVDetection';
-import { TVFocusableCard } from './tv/TVFocusableCard';
-
-export interface MediaItem {
-    id: number | string;
-    title?: string;
-    name?: string;
-    poster_path?: string;
-    backdrop_path?: string;
-    vote_average?: number;
-    content_id?: number;
-    content_type?: 'movie' | 'tv';
-    media_type?: string;
-    overview?: string;
-    release_date?: string;
-    first_air_date?: string;
-    vote_count?: number;
-}
+import { Ionicons } from '@expo/vector-icons';
+import { Colors, R, CardSizes } from '../constants/Theme';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api, MediaItem } from '../lib/api';
+import { HText } from './base/HText';
 
 interface ContentCardProps {
-    item: MediaItem;
-    type?: 'movie' | 'tv';
-    width?: number;
-    height?: number;
-    autoFocus?: boolean;
-    index?: number;
+  item: MediaItem;
+  type?: 'movie' | 'tv';
+  variant?: 'portrait' | 'landscape';
+  isLarge?: boolean;
 }
 
-/**
- * ContentCard — matches the webapp's MediaCard:
- * - aspect-ratio 5/7
- * - rounded-[16px]
- * - ring-1 ring-white/10 inset border
- * - bg-[#232323] placeholder
- */
-export function ContentCard({ item, type, width, height, autoFocus, index }: ContentCardProps) {
-    if (IS_TV) {
-        return (
-            <TVFocusableCard
-                item={item}
-                type={type}
-                width={width || TV.cardWidth}
-                height={height || TV.cardHeight}
-                autoFocus={autoFocus}
-                index={index}
-            />
-        );
+export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: ContentCardProps) => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFavorite, setIsFavorite] = useState(item.is_favorite ?? false);
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    setIsFavorite(item.is_favorite ?? false);
+  }, [item.is_favorite]);
+
+  useEffect(() => {
+    if (!isImageLoaded) {
+      const anim = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 0.7, duration: 800, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 0.3, duration: 800, useNativeDriver: true })
+        ])
+      );
+      anim.start();
+      return () => anim.stop();
     }
+  }, [isImageLoaded]);
 
-    const router = useRouter();
-    const mediaType = type || item.content_type || 'movie';
-    const id = item.content_id || item.id;
-    const imageUrl = item.poster_path
+  const mediaType = type || (item.media_type as any) || item.content_type || 'movie';
+  const id = item.id || item.content_id;
+
+  const { mutate: toggleFavorite, isPending } = useMutation({
+    mutationFn: async () => {
+      const title = item.title || item.name || '';
+      const posterPath = item.poster_path || '';
+      return api.post(`/v1/user/favorites/${id}`, {
+        contentType: mediaType,
+        title,
+        posterPath,
+      });
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['homeContent'] });
+      setIsFavorite(prev => !prev);
+    },
+    onError: (err) => {
+      console.warn('[ContentCard] Failed to toggle favorite:', err);
+      setIsFavorite(item.is_favorite ?? false);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['homeContent'] });
+    }
+  });
+
+  const handleToggleFavorite = (e: GestureResponderEvent) => {
+    e.stopPropagation();
+    toggleFavorite();
+  };
+
+  const imageUrl =
+    variant === 'landscape'
+      ? item.backdrop_path
+        ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}`
+        : item.poster_path
         ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
-        : null;
+        : null
+      : item.poster_path
+      ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
+      : null;
 
-    const cardWidth = width || 132;
-    const cardHeight = height || Math.round(cardWidth * (7 / 5)); // 5:7 aspect ratio like webapp
+  let { width, height } = CardSizes[variant];
+  if (isLarge) {
+    width *= 1.2;
+    height *= 1.2;
+  }
 
-    return (
+  const hoverStyle =
+    Platform.OS === 'web' && isHovered
+      ? {
+          zIndex: 100,
+          boxShadow: '0 12px 24px rgba(0,0,0,0.6)',
+        }
+      : {};
+
+  const rating = item.vote_average ? item.vote_average.toFixed(1) : null;
+  const rawDate = item.release_date || item.first_air_date || '';
+  const year = rawDate.slice(0, 4);
+
+  return (
+    <TouchableOpacity
+      style={[styles.card, { width }, hoverStyle]}
+      onPress={() => router.push(`/media/${id}?type=${mediaType}`)}
+      activeOpacity={0.9}
+      {...({
+        onMouseEnter: () => setIsHovered(true),
+        onMouseLeave: () => setIsHovered(false),
+      } as any)}
+    >
+      <View style={[styles.imageWrap, { height }]}>
+        {imageUrl ? (
+          <>
+            <Image 
+              source={{ uri: imageUrl }} 
+              style={StyleSheet.absoluteFill} 
+              resizeMode="cover"
+              onLoad={() => setIsImageLoaded(true)}
+            />
+            {!isImageLoaded && (
+              <Animated.View style={[StyleSheet.absoluteFill, styles.placeholder, { opacity: pulseAnim }]} />
+            )}
+          </>
+        ) : (
+          <View style={styles.placeholder} />
+        )}
+
+        {/* Favorite Heart Toggle */}
         <TouchableOpacity
-            style={[styles.card, { width: cardWidth, marginRight: 8 }]}
-            onPress={() => router.push(`/media/${id}?type=${mediaType}`)}
-            activeOpacity={0.85}
+          style={styles.heartBtn}
+          onPress={handleToggleFavorite}
+          activeOpacity={0.7}
+          disabled={isPending}
+          {...({
+            onMouseEnter: () => setIsHovered(true),
+          } as any)}
         >
-            <View style={[styles.imageContainer, { width: cardWidth, height: cardHeight }]}>
-                {imageUrl ? (
-                    <Image
-                        source={{ uri: imageUrl }}
-                        style={styles.image}
-                        resizeMode="cover"
-                    />
-                ) : (
-                    <View style={styles.placeholder} />
-                )}
-                {/* Inset ring border — matches webapp's ring-1 ring-white/10 */}
-                <View style={styles.insetBorder} />
-            </View>
+          <View style={styles.iconShadow}>
+            <Ionicons 
+              name={isFavorite ? "heart" : "heart-outline"} 
+              size={variant === 'landscape' ? 20 : 18} 
+              color={isFavorite ? Colors.red : "#fff"} 
+            />
+          </View>
         </TouchableOpacity>
-    );
-}
+
+        {/* Top-left meta pill (Cinematic Badges) */}
+        {(!!rating || !!year) && (
+          <View style={styles.metaPill}>
+            {!!rating && (
+              <View style={styles.ratingBadge}>
+                <Ionicons name="star" size={8} color={Colors.ratingGold} />
+                <HText variant="tiny" bold color={Colors.ratingGold} style={{ marginLeft: 2, fontSize: 10 }}>
+                  {rating}
+                </HText>
+              </View>
+            )}
+            <HText variant="tiny" bold color="rgba(255,255,255,0.8)" style={{ fontSize: 10 }}>
+              {mediaType === 'tv' ? `UPDATED ${year}` : year}
+            </HText>
+          </View>
+        )}
+
+        {/* Progress bar */}
+        {item.progress !== undefined && typeof item.progress === 'number' && (
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${Math.min(item.progress, 1) * 100}%` }]} />
+          </View>
+        )}
+
+        {/* Subtle border */}
+        <View
+          style={[
+            styles.border,
+            isHovered && { borderColor: 'rgba(255,255,255,0.35)' },
+          ]}
+        />
+      </View>
+    </TouchableOpacity>
+  );
+});
 
 const styles = StyleSheet.create({
-    card: {
-        // Matches webapp shadow
-    },
-    imageContainer: {
-        borderRadius: 16,
-        overflow: 'hidden',
-        backgroundColor: '#232323',
-    },
-    image: {
-        width: '100%',
-        height: '100%',
-    },
-    placeholder: {
-        width: '100%',
-        height: '100%',
-        backgroundColor: '#1e1e1e',
-    },
-    insetBorder: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.10)',
-    },
+  card: {
+    marginRight: 10,
+  },
+  imageWrap: {
+    borderRadius: R.card,
+    overflow: 'hidden',
+    backgroundColor: Colors.card,
+    elevation: 4,
+  },
+  placeholder: { flex: 1, backgroundColor: Colors.surface },
+  metaPill: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    gap: 6,
+    zIndex: 2,
+  },
+  ratingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  heartBtn: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    zIndex: 5,
+    width: 36,
+    height: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconShadow: {
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 1,
+        shadowRadius: 4,
+      },
+      android: { elevation: 4 },
+      web: {
+        filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.8))',
+      } as any,
+    }),
+  },
+  progressTrack: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 3.5,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  progressFill: {
+    height: 3.5,
+    backgroundColor: Colors.red,
+  },
+  border: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: R.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)', // Universal structural border
+    pointerEvents: 'none',
+  } as any,
 });

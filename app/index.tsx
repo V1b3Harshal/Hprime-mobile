@@ -1,9 +1,17 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
-import { View, ActivityIndicator } from 'react-native';
+import { View } from 'react-native';
 
+/**
+ * Root Index — Auth Gate
+ * 
+ * This screen performs the auth check and immediately redirects.
+ * The LDR cinematic animation is handled by the ROOT _layout.tsx overlay,
+ * so this screen renders nothing visible — just a black screen 
+ * that sits behind the overlay while the redirect happens.
+ */
 export default function Index() {
     const [status, setStatus] = useState<'loading' | 'unauth' | 'onboarding' | 'ready'>('loading');
 
@@ -31,11 +39,7 @@ export default function Index() {
     }, []);
 
     if (status === 'loading') {
-        return (
-            <View style={{flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center'}}>
-                <ActivityIndicator size="large" color="#e50914" />
-            </View>
-        );
+        return <View style={{ flex: 1, backgroundColor: '#000' }} />;
     }
 
     if (status === 'unauth') return <Redirect href="/(auth)/login" />;

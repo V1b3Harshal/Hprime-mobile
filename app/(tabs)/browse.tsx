@@ -1,126 +1,207 @@
-import React, { useState, useEffect } from 'react';
-import { View, TextInput, ScrollView, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  TextInput,
+  FlatList,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
+  Platform,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { ContentCard, MediaItem } from '../../components/ContentCard';
-import { IS_TV, TV } from '../../hooks/useTVDetection';
+import { ContentCard } from '../../components/ContentCard';
+import { MediaItem } from '../../lib/api';
 import { HText } from '../../components/base/HText';
+import { Colors, S, R, T } from '../../constants/Theme';
+
+const SEARCH_WORKER = 'https://smart-search.anne2356.workers.dev';
+
+const GENRES = [
+  { id: 28, name: 'Action' },
+  { id: 35, name: 'Comedy' },
+  { id: 18, name: 'Drama' },
+  { id: 27, name: 'Horror' },
+  { id: 878, name: 'Sci-Fi' },
+  { id: 10749, name: 'Romance' },
+  { id: 99, name: 'Documentary' },
+  { id: 16, name: 'Animation' },
+];
+
+function normalize(items: any[]): MediaItem[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((r: any) => ({
+    id: String(r.id || r.content_id || ''),
+    title: r.title || r.name || 'Untitled',
+    poster_path: r.posterPath || r.poster_path || null,
+    backdrop_path: r.backdropPath || r.backdrop_path || null,
+    media_type: r.mediaType || r.type || r.media_type || 'movie',
+  }));
+}
 
 export default function BrowseScreen() {
-    const [query, setQuery] = useState('');
-    const [results, setResults] = useState<MediaItem[]>([]);
-    const [loading, setLoading] = useState(false);
+  const insets = useSafeAreaInsets();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<MediaItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // Simple debounce logic
-    useEffect(() => {
-        if (!query.trim()) {
-            setResults([]);
-            return;
-        }
+  const search = (text: string) => {
+    setQuery(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!text.trim()) { setResults([]); return; }
 
-        const timeoutId = setTimeout(async () => {
-            setLoading(true);
-            try {
-                // Use smart-search worker's suggest endpoint for multi search
-                const res = await fetch(`https://smart-search.anne2356.workers.dev/search/suggest?q=${encodeURIComponent(query)}`);
-                const json = await res.json();
-                
-                const rawResults = json.data || [];
-                
-                const validResults = rawResults.map((r: any) => ({
-                    id: r.id,
-                    title: r.title || r.name,
-                    name: r.name || r.title,
-                    poster_path: r.posterPath || r.poster_path,
-                    media_type: r.mediaType || r.type || 'movie',
-                }));
-                setResults(validResults);
-            } catch (e) {
-                console.error("Search error:", e);
-            } finally {
-                setLoading(false);
-            }
-        }, 500);
+    debounceRef.current = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `${SEARCH_WORKER}/search/suggest?q=${encodeURIComponent(text)}`
+        );
+        const json = await res.json();
+        setResults(normalize(json.data || json.results || []));
+      } catch {
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 400);
+  };
 
-        return () => clearTimeout(timeoutId);
-    }, [query]);
+  const showSearch = query.trim().length > 0;
 
-    const CATEGORIES = ['Action', 'Comedy', 'Drama', 'Horror', 'Sci-Fi', 'Documentary'];
+  const { width: windowWidth } = useWindowDimensions();
+  // Adjust column count based on available width: ~160px per card on web, 3 fixed on mobile
+  const numColumns = Platform.OS === 'web' 
+    ? Math.max(2, Math.floor(Math.min(windowWidth, 1200) / 160)) 
+    : 3;
 
-    return (
-        <View 
-            className="flex-1 bg-netflix-bg pt-[60px]"
-            style={IS_TV ? { paddingLeft: TV.sidebarWidth } : {}}
-        >
-            <View className="flex-row items-center bg-[#111] mx-4 rounded-xl px-3 h-12 border border-[#333] mb-4">
-                <Ionicons name="search" size={20} color="#888" className="mr-2" />
-                <TextInput
-                    className="flex-1 text-white text-base"
-                    placeholder="Search movies, TV shows..."
-                    placeholderTextColor="#888"
-                    value={query}
-                    onChangeText={setQuery}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                />
-                {query.length > 0 && (
-                    <TouchableOpacity onPress={() => setQuery('')}>
-                        <Ionicons name="close-circle" size={20} color="#888" />
-                    </TouchableOpacity>
-                )}
-            </View>
-
-            {loading ? (
-                <View className="flex-1 justify-center items-center">
-                    <ActivityIndicator size="large" color="#e50914" />
-                </View>
-            ) : query.length > 0 ? (
-                <FlatList
-                    key={IS_TV ? 5 : 3}
-                    data={results}
-                    keyExtractor={(item, index) => `${item.id}-${index}`}
-                    numColumns={IS_TV ? 5 : 3}
-                    contentContainerClassName="px-4 pb-6"
-                    columnWrapperClassName="justify-between mb-4"
-                    renderItem={({ item, index }) => (
-                        <View className="flex-1 items-center">
-                            <ContentCard 
-                                item={item} 
-                                type={item.media_type as 'movie'|'tv'} 
-                                width={IS_TV ? 160 : 105} 
-                                height={IS_TV ? 240 : 160}
-                                autoFocus={IS_TV && index === 0}
-                                index={index}
-                            />
-                        </View>
-                    )}
-                    ListEmptyComponent={
-                        <View className="flex-1 justify-center items-center mt-20">
-                            <HText className="text-[#888] text-base">No results found for "{query}"</HText>
-                        </View>
-                    }
-                />
-            ) : (
-                <ScrollView className="flex-1 px-4">
-                    <HText variant="h3" className="mb-4">Browse by Genre</HText>
-                    <View className="flex-row flex-wrap gap-3">
-                        {CATEGORIES.map((cat, index) => (
-                            <TouchableOpacity 
-                                key={cat} 
-                                className="bg-[#222] px-5 py-3 rounded-full border border-[#333]"
-                                // @ts-ignore - TV specific props
-                                isTVSelectable={true}
-                                hasTVPreferredFocus={IS_TV && index === 0}
-                            >
-                                <HText 
-                                    className={`font-bold ${IS_TV ? "text-lg" : "text-sm"}`}
-                                >
-                                    {cat}
-                                </HText>
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-                </ScrollView>
-            )}
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + S.sm }]}>
+      <View style={styles.webWrapper}>
+        {/* Search bar */}
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={18} color={Colors.textMuted} style={{ marginRight: S.sm }} />
+          <TextInput
+            style={styles.input}
+            placeholder="Search movies, shows..."
+            placeholderTextColor={Colors.textMuted}
+            value={query}
+            onChangeText={search}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <TouchableOpacity onPress={() => { setQuery(''); setResults([]); }}>
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            </TouchableOpacity>
+          )}
         </View>
-    );
+
+        {loading ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={Colors.red} />
+          </View>
+        ) : showSearch ? (
+          results.length === 0 ? (
+            <View style={styles.center}>
+              <HText color={Colors.textMuted}>No results for "{query}"</HText>
+            </View>
+          ) : (
+            <FlatList
+              data={results}
+              keyExtractor={(item, i) => `${item.id}-${i}`}
+              numColumns={numColumns}
+              key={`grid-${numColumns}`} // Force re-render when columns change
+              contentContainerStyle={styles.grid}
+              columnWrapperStyle={styles.gridRow}
+              renderItem={({ item }) => (
+                <ContentCard item={item} type={(item.media_type as any) || 'movie'} />
+              )}
+            />
+          )
+        ) : (
+          /* Genre pills */
+          <View style={styles.genreWrap}>
+            <HText variant="subtitle" bold style={styles.genreTitle}>
+              Browse by Genre
+            </HText>
+            <View style={styles.genreGrid}>
+              {GENRES.map((g) => (
+                <TouchableOpacity key={g.id} style={styles.genre} activeOpacity={0.7}>
+                  <HText variant="caption" bold>{g.name}</HText>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.bg,
+    alignItems: 'center',
+  },
+  webWrapper: {
+    width: '100%',
+    maxWidth: 1200,
+    flex: 1,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    marginHorizontal: S.lg,
+    marginBottom: S.lg,
+    paddingHorizontal: S.md,
+    height: 44,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  input: {
+    flex: 1,
+    color: Colors.textPrimary,
+    ...T.body,
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  grid: {
+    paddingHorizontal: S.lg,
+    paddingBottom: S.xxl,
+  },
+  gridRow: {
+    justifyContent: 'flex-start',
+    gap: S.sm,
+    marginBottom: S.sm,
+  },
+  genreWrap: {
+    flex: 1,
+    paddingHorizontal: S.lg,
+  },
+  genreTitle: {
+    color: '#fff',
+    marginBottom: S.lg,
+  },
+  genreGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: S.sm,
+  },
+  genre: {
+    paddingHorizontal: S.lg,
+    paddingVertical: S.sm,
+    borderRadius: R.pill,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+});

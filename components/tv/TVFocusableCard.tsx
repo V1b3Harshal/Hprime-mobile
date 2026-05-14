@@ -1,11 +1,11 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
     TouchableOpacity, Image, Text, View, StyleSheet,
-    Animated, findNodeHandle, AccessibilityInfo
+    Animated, findNodeHandle, AccessibilityInfo, Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { IS_TV, TV } from '../../hooks/useTVDetection';
-import { MediaItem } from '../ContentCard';
+import { MediaItem } from '../../lib/api';
 
 interface TVFocusableCardProps {
     item: MediaItem;
@@ -64,7 +64,7 @@ export function TVFocusableCard({
                 toValue: 1.08,
                 friction: 6,
                 tension: 150,
-                useNativeDriver: true,
+                useNativeDriver: Platform.OS !== 'web',
             }),
             Animated.timing(borderAnim, {
                 toValue: 1,
@@ -81,7 +81,7 @@ export function TVFocusableCard({
                 toValue: 1,
                 friction: 6,
                 tension: 150,
-                useNativeDriver: true,
+                useNativeDriver: Platform.OS !== 'web',
             }),
             Animated.timing(borderAnim, {
                 toValue: 0,

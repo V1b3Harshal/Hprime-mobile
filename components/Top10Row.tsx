@@ -1,152 +1,161 @@
-import React from 'react';
-import { View, ScrollView, Image, TouchableOpacity, StyleSheet, Text } from 'react-native';
-import { MediaItem } from './ContentCard';
-import { HText } from './base/HText';
+import React, { useCallback, memo } from 'react';
+import {
+  View,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  Image,
+} from 'react-native';
+import Svg, { Text as SvgText } from 'react-native-svg';
 import { useRouter } from 'expo-router';
+import { MediaItem } from '../lib/api';
+import { CardSlider } from './CardSlider';
+import { Colors, S, R, CardSizes } from '../constants/Theme';
 
 interface Top10RowProps {
-    title: string;
-    items: MediaItem[];
-    type?: 'movie' | 'tv';
+  title: string;
+  items: MediaItem[];
+  type?: 'movie' | 'tv';
 }
 
-const CARD_WIDTH = 130;
-const CARD_HEIGHT = Math.round(CARD_WIDTH * (7 / 5)); // 5:7 aspect ratio
+const { width: POSTER_W, height: POSTER_H } = CardSizes.portrait;
 
-/**
- * Top10Row — matches the webapp's TrendingSlider:
- * - Large outlined stroke numbers (webapp uses -webkit-text-stroke)
- * - Poster cards with 5:7 ratio and 16px radius
- * - Numbers positioned to overlap the card from the left
- */
+/* ── Hollow Number using SVG stroke ─────────────────────────────── */
+const RankNumber = memo(({ value }: { value: number }) => {
+  const fontSize = 72; // Larger for Netflix style
+  const isDouble = value >= 10;
+  const width = fontSize * (isDouble ? 1.35 : 0.7);
+  const height = fontSize + 12;
+  const y = fontSize * 0.85;
+
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <SvgText
+        x="0"
+        y={y}
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth={1.8}
+        fontSize={fontSize}
+        fontWeight="bold"
+        fontFamily="NetflixSans-Bold"
+      >
+        {value}
+      </SvgText>
+    </Svg>
+  );
+});
+
+const Top10Card = memo(({ item, index, type, onPress }: { item: MediaItem; index: number; type?: string; onPress: (id: string, mediaType: string) => void }) => {
+  const mediaType = type || (item.media_type as any) || 'movie';
+  const id = item.id || item.content_id;
+  const imageUrl = item.poster_path
+    ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
+    : null;
+
+  return (
+    <TouchableOpacity
+      style={styles.item}
+      onPress={() => onPress(String(id), mediaType)}
+      activeOpacity={0.9}
+    >
+      {/* Poster */}
+      <View style={styles.poster}>
+        {imageUrl ? (
+          <Image 
+            source={{ uri: imageUrl }} 
+            style={StyleSheet.absoluteFill} 
+            resizeMode="cover" 
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.card }]} />
+        )}
+        <View style={styles.border} />
+      </View>
+
+      {/* Rank Number — overlaid at bottom-left, hollow stroke style */}
+      <View style={[styles.numberWrap, { pointerEvents: 'none' }]}>
+        <RankNumber value={index + 1} />
+      </View>
+    </TouchableOpacity>
+  );
+});
+
 export function Top10Row({ title, items, type }: Top10RowProps) {
-    const router = useRouter();
+  const router = useRouter();
+  
+  const handlePress = useCallback((id: string, mediaType: string) => {
+    router.push(`/media/${id}?type=${mediaType}`);
+  }, [router]);
 
-    if (!items || items.length === 0) return null;
+  const renderItem = useCallback(({ item, index }: { item: MediaItem; index: number }) => (
+    <Top10Card 
+      item={item} 
+      index={index} 
+      type={type} 
+      onPress={handlePress}
+    />
+  ), [type, handlePress]);
 
-    return (
-        <View style={styles.container}>
-            {/* Title — matches webapp h2 styling */}
-            <HText
-                variant="subtitle"
-                color="#e5e5e5"
-                bold
-                style={styles.title}
-            >
-                {title}
-            </HText>
+  if (!items || items.length === 0) return null;
+  const list = items.slice(0, 10);
 
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-            >
-                {items.slice(0, 10).map((item, index) => {
-                    const mediaType = type || (item as any).content_type || 'movie';
-                    const id = (item as any).content_id || item.id;
-                    const imageUrl = item.poster_path
-                        ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
-                        : null;
-
-                    return (
-                        <TouchableOpacity
-                            key={`top10-${item.id}`}
-                            style={styles.itemContainer}
-                            onPress={() => router.push(`/media/${id}?type=${mediaType}`)}
-                            activeOpacity={0.85}
-                        >
-                            {/* The Number — matches webapp .top-10-number */}
-                            <View style={styles.numberContainer}>
-                                <Text style={styles.number}>
-                                    {index + 1}
-                                </Text>
-                            </View>
-
-                            {/* The Poster — matches webapp MediaCard */}
-                            <View style={styles.posterContainer}>
-                                {imageUrl ? (
-                                    <Image
-                                        source={{ uri: imageUrl }}
-                                        style={styles.posterImage}
-                                        resizeMode="cover"
-                                    />
-                                ) : (
-                                    <View style={styles.posterPlaceholder} />
-                                )}
-                                {/* Inset border ring */}
-                                <View style={styles.insetBorder} />
-                            </View>
-                        </TouchableOpacity>
-                    );
-                })}
-            </ScrollView>
-        </View>
-    );
+  return (
+    <CardSlider 
+      title={title}
+      data={list}
+      renderItem={renderItem}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        marginBottom: 24,
-    },
-    title: {
-        fontSize: 18,
-        marginLeft: 16,
-        marginBottom: 10,
-    },
-    scrollContent: {
-        paddingLeft: 40, // Extra left space for numbers
-        paddingRight: 16,
-        paddingVertical: 4,
-    },
-    itemContainer: {
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        marginRight: 12,
-        width: CARD_WIDTH + 40,
-        height: CARD_HEIGHT,
-    },
-    numberContainer: {
-        position: 'absolute',
-        left: -8,
-        bottom: -4,
-        zIndex: 1,
-    },
-    number: {
-        fontSize: 96,
-        fontWeight: '900',
-        lineHeight: 96,
-        color: '#000',
-        // RN doesn't support -webkit-text-stroke, so we use text shadow to simulate it
-        textShadowColor: 'rgba(255,255,255,0.6)',
-        textShadowOffset: { width: 1, height: 0 },
-        textShadowRadius: 2,
-        includeFontPadding: false,
-    },
-    posterContainer: {
-        width: CARD_WIDTH,
-        height: CARD_HEIGHT,
-        borderRadius: 16,
-        overflow: 'hidden',
-        backgroundColor: '#232323',
-        marginLeft: 24,
-    },
-    posterImage: {
-        width: '100%',
-        height: '100%',
-    },
-    posterPlaceholder: {
-        width: '100%',
-        height: '100%',
-        backgroundColor: '#1e1e1e',
-    },
-    insetBorder: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.10)',
-    },
+  item: {
+    width: POSTER_W,
+    height: POSTER_H,
+    marginRight: 10, // Match ContentCard spacing
+  },
+  poster: {
+    width: POSTER_W,
+    height: POSTER_H,
+    borderRadius: R.card,
+    overflow: 'hidden',
+    backgroundColor: Colors.card,
+    ...Platform.select({
+      web: {
+      } as any,
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.5,
+        shadowRadius: 10,
+      },
+    }),
+  },
+  border: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: R.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)', // Universal structural border
+  },
+  numberWrap: {
+    position: 'absolute',
+    left: -POSTER_W * 0.08,
+    bottom: -8,
+    zIndex: 10,
+    ...Platform.select({
+      web: {
+        filter: 'drop-shadow(4px 4px 10px rgba(0,0,0,0.9))',
+      } as any,
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 4, height: 4 },
+        shadowOpacity: 0.8,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 10,
+      },
+    }),
+  },
 });

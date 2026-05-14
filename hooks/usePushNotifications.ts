@@ -6,19 +6,23 @@ import { Platform } from 'react-native';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+}
 
 export function usePushNotifications() {
   useEffect(() => {
     async function registerForPushNotificationsAsync() {
+      if (Platform.OS === 'web') return;
+      
       if (!Device.isDevice || Constants.appOwnership === 'expo') {
         console.log('[Push] Push Notifications are not supported in Expo Go or simulators');
         return;

@@ -31,14 +31,22 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "2.0.21"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "88d538dc-9153-4600-9b2e-3395c61272a3"
+        "projectId": "a6cf1dc2-b246-4b23-8917-9eac8d173d6b"
       }
-    },
-    "owner": "robertadad"
+    }
   }
 }

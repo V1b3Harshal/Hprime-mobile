@@ -1,328 +1,367 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
-    View, Image, ScrollView, TouchableOpacity,
-    Dimensions, ActivityIndicator, StatusBar
+    View, StyleSheet, Animated, 
+    Dimensions, ActivityIndicator, StatusBar, Platform, useWindowDimensions
 } from 'react-native';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, Stack } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlashList } from '@shopify/flash-list';
 import { useAppConfig } from '../../hooks/useAppConfig';
-import { IS_TV, TV } from '../../hooks/useTVDetection';
 import { api } from '../../lib/api';
-import { ProviderSelector } from '../../components/ProviderSelector';
+import { HeroSlide } from '../../components/HeroSlide';
+import { TopHeader } from '../../components/layout/TopHeader';
 import { EpisodePicker } from '../../components/EpisodePicker';
 import { ContentRow } from '../../components/ContentRow';
-import { HText } from '../../components/base/HText';
+import { FireLoader } from '../../components/FireLoader';
+import { ServerPicker } from '../../components/ServerPicker';
+import { useRouter } from 'expo-router';
+import { Colors, S } from '../../constants/Theme';
+import { TV } from '../../hooks/useTVDetection';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const PLAYER_HEIGHT = (SCREEN_WIDTH * 9) / 16; // 16:9 aspect
-
-interface TmdbDetail {
-    id: number;
-    title?: string;
-    name?: string;
-    overview?: string;
-    posterPath?: string;
-    backdropPath?: string;
-    voteAverage?: number;
-    releaseDate?: string;
-    firstAirDate?: string;
-    runtime?: number;
-    numberOfSeasons?: number;
-    genres?: { id: number; name: string }[];
-    seasons?: { id: number; name: string; season_number: number; episode_count: number }[];
-    similar?: { results: SimilarResult[] };
-    recommendations?: { results: SimilarResult[] };
-}
-
-interface SimilarResult {
-    id: number;
-    title?: string;
-    name?: string;
-    posterPath?: string;
-    type?: string;
-}
+const IS_WEB = Platform.OS === 'web';
+const MAX_WIDTH = 1200;
 
 export default function MediaDetailScreen() {
-    const { id, type } = useLocalSearchParams<{ id: string; type: string }>();
     const router = useRouter();
+    const { id, type } = useLocalSearchParams<{ id: string; type: string }>();
+    const insets = useSafeAreaInsets();
+    const { width: screenWidth } = useWindowDimensions();
+
     const { config } = useAppConfig();
-
-    const [detail, setDetail] = useState<TmdbDetail | null>(null);
-    const [similar, setSimilar] = useState<SimilarResult[]>([]);
-    const [loading, setLoading] = useState(true);
-
-    const [isFavorite, setIsFavorite] = useState(false);
-    const [favLoading, setFavLoading] = useState(false);
-    const [provider, setProvider] = useState<string>('vidapi');
-    const [season, setSeason] = useState<number>(1);
-    const [episode, setEpisode] = useState<number>(1);
-
     const mediaType = (type as 'movie' | 'tv') || 'movie';
     const tmdbId = parseInt(id || '0', 10);
-    const providers = config?.providers || {
-        peachify: { active: true, mode: 'direct' as const },
-        embedmaster: { active: true, mode: 'direct' as const },
-        vidapi: { active: true, mode: 'proxy' as const }
+
+    const [detail, setDetail] = useState<any>(null);
+    const [similar, setSimilar] = useState<any[]>([]);
+    const [history, setHistory] = useState<any[]>([]);
+    const [latest, setLatest] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const [pickerVisible, setPickerVisible] = useState(false);
+    const [playbackTarget, setPlaybackTarget] = useState<{ season?: number, episode?: number, title: string } | null>(null);
+    
+    const scrollY = useRef(new Animated.Value(0)).current;
+
+    const handleWatchNow = () => {
+        if (mediaType === 'movie') {
+            setPlaybackTarget({ title: detail.title });
+            setPickerVisible(true);
+        } else {
+            // TV: Find latest season, episode 1
+            const latestS = detail.seasons
+                ?.filter((s: any) => s.season_number > 0)
+                .sort((a: any, b: any) => b.season_number - a.season_number)[0];
+            
+            if (latestS) {
+                setPlaybackTarget({ 
+                    season: latestS.season_number, 
+                    episode: 1, 
+                    title: `${detail.name} - S${latestS.season_number} E1` 
+                });
+                setPickerVisible(true);
+            }
+        }
     };
+
+    const handleEpisodePlay = (s: number, e: number) => {
+        setPlaybackTarget({ 
+            season: s, 
+            episode: e, 
+            title: `${detail.name} - S${s} E${e}` 
+        });
+        setPickerVisible(true);
+    };
+
+    const handleServerSelect = (providerId: string) => {
+        setPickerVisible(false);
+        if (!playbackTarget) return;
+
+        router.push({
+            pathname: '/media/player',
+            params: {
+                tmdbId: tmdbId.toString(),
+                mediaType,
+                season: playbackTarget.season?.toString(),
+                episode: playbackTarget.episode?.toString(),
+                provider: providerId,
+                workerUrl: config?.workerUrl || '',
+                title: playbackTarget.title,
+            }
+        });
+    };
+
+    const [season, setSeason] = useState<number>(1);
+    const [episode, setEpisode] = useState<number>(1);
 
     useEffect(() => {
         if (!tmdbId) return;
 
-        const fetchDetail = async () => {
+        const fetchData = async () => {
             setLoading(true);
             try {
                 const contentProxy = 'https://content-proxy.v1b3-content.workers.dev';
-                const detailRes = await fetch(`${contentProxy}/${mediaType}/${tmdbId}`).then(r => r.json());
+                
+                // Construct a more reliable "Latest Popular" URL based on type
+                const latestUrl = mediaType === 'movie' 
+                    ? `${contentProxy}/movie/now_playing`
+                    : `${contentProxy}/tv/on_the_air`;
 
-                const detailData = detailRes.data || detailRes;
-                setDetail(detailData);
+                const [detailRes, historyRes, latestRes] = await Promise.allSettled([
+                    fetch(`${contentProxy}/${mediaType}/${tmdbId}`).then(r => r.json()),
+                    api.get('/v1/user/recently-watched'),
+                    fetch(latestUrl).then(r => r.json())
+                ]);
 
-                const simItems = detailData.similar?.results || detailData.recommendations?.results || [];
-                setSimilar(simItems);
+                if (detailRes.status === 'fulfilled') {
+                    const detailData = detailRes.value.data || detailRes.value;
+                    const mappedDetail = {
+                        ...detailData,
+                        content_id: detailData.id,
+                        content_type: mediaType,
+                        title: detailData.title || detailData.name,
+                        name: detailData.name || detailData.title,
+                        backdrop_path: detailData.backdropPath || detailData.backdrop_path,
+                        poster_path: detailData.posterPath || detailData.poster_path,
+                        logo_path: detailData.logoPath || detailData.logo_path,
+                        vote_average: detailData.voteAverage || detailData.vote_average,
+                        release_date: detailData.releaseDate || detailData.release_date,
+                        first_air_date: detailData.firstAirDate || detailData.first_air_date,
+                        overview: detailData.overview,
+                    };
+                    setDetail(mappedDetail);
+                    setSimilar(detailData.similar?.results || detailData.recommendations?.results || []);
 
-                const firstActive = Object.entries(providers).find(([_, v]) => v.active);
-                if (firstActive) setProvider(firstActive[0]);
+                    if (mediaType === 'tv' && mappedDetail.seasons) {
+                        const latestSeason = mappedDetail.seasons
+                            .filter((s: any) => s.season_number > 0)
+                            .sort((a: any, b: any) => b.season_number - a.season_number)[0];
+                        if (latestSeason) {
+                            setSeason(latestSeason.season_number);
+                        }
+                    }
+                }
+
+                if (historyRes.status === 'fulfilled') {
+                    setHistory(historyRes.value.data || []);
+                }
+
+                if (latestRes.status === 'fulfilled') {
+                    setLatest(latestRes.value.data?.results || latestRes.value.results || []);
+                }
             } catch (e) {
-                console.error('Detail fetch error:', e);
+                console.error('Fetch error:', e);
             } finally {
                 setLoading(false);
             }
         };
 
-        fetchDetail();
+        fetchData();
     }, [tmdbId, mediaType]);
 
-    useEffect(() => {
-        if (!tmdbId) return;
-        api.get(`/v1/user/favorites`).then(res => {
-            if (res.data) {
-                const found = res.data.some((f: { content_id: number }) => f.content_id === tmdbId);
-                setIsFavorite(found);
-            }
-        }).catch(() => {});
-    }, [tmdbId]);
+    const heroHeight = TV.heroHeight + 40;
+    const topPadding = insets.top + 60 + 12;
 
-    const handlePlay = () => {
-        const displayTitle = detail?.title || detail?.name || '';
-        let route = `/media/player?tmdbId=${tmdbId}&mediaType=${mediaType}&provider=${provider}&title=${encodeURIComponent(displayTitle)}`;
-        if (mediaType === 'tv') {
-            route += `&season=${season}&episode=${episode}`;
-        }
-        if (config?.workerUrl) {
-            route += `&workerUrl=${encodeURIComponent(config.workerUrl)}`;
-        }
-        router.push(route as any);
-    };
-
-    const handleProviderChange = (newProvider: string) => {
-        setProvider(newProvider);
-    };
-
-    const handleFixStream = () => {
-        // Trigger a re-render or notification if needed
-    };
-
-    const handleEpisodeSelect = (newSeason: number, newEpisode: number) => {
-        setSeason(newSeason);
-        setEpisode(newEpisode);
-    };
-
-    const handleToggleFavorite = async () => {
-        setFavLoading(true);
-        try {
-            const res = await api.post(`/v1/user/favorites/${tmdbId}`, {
-                contentType: mediaType,
-                title: detail?.title || detail?.name || '',
-                posterPath: detail?.posterPath || '',
+    const rows = useMemo(() => {
+        const data: any[] = [];
+        if (similar.length > 0) {
+            data.push({
+                type: 'row',
+                title: "More Like This",
+                items: similar.map(s => ({
+                    ...s,
+                    id: s.id,
+                    title: s.title || s.name,
+                    poster_path: s.posterPath || s.poster_path,
+                    content_type: (s.type as any) || mediaType,
+                }))
             });
-            if (res.success) {
-                setIsFavorite(prev => !prev);
-            }
-        } catch (e) {
-            console.error('Favorite toggle error:', e);
-        } finally {
-            setFavLoading(false);
         }
-    };
+        if (history.length > 0) {
+            data.push({
+                type: 'row',
+                title: "Watch Again",
+                items: history.map(h => ({
+                    ...h,
+                    id: h.content_id || h.id,
+                    title: h.title,
+                    poster_path: h.poster_path,
+                    content_type: h.content_type,
+                }))
+            });
+        }
+        if (latest.length > 0) {
+            data.push({
+                type: 'row',
+                title: mediaType === 'movie' ? "Latest Movies" : "Latest TV Shows",
+                items: latest.map(l => ({
+                    ...l,
+                    id: l.id,
+                    title: l.title || l.name,
+                    poster_path: l.poster_path || l.posterPath,
+                    content_type: mediaType,
+                }))
+            });
+        }
+        return data;
+    }, [similar, history, latest, mediaType]);
+
+    const renderRow = useCallback(({ item }: { item: any }) => (
+        <View style={styles.section}>
+            <ContentRow
+                title={item.title}
+                items={item.items}
+                type={item.type === 'row' ? undefined : item.mediaType}
+            />
+        </View>
+    ), []);
+
+    const ListHeader = useMemo(() => {
+        if (!detail) return null;
+        const heroHeight = TV.heroHeight + 40;
+        const topPadding = insets.top + 60 + 12;
+
+        return (
+            <View style={IS_WEB ? { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' } : { width: screenWidth }}>
+                <View style={[styles.heroWrap, { height: heroHeight, marginTop: topPadding }]}>
+                    <HeroSlide 
+                        item={detail} 
+                        type={mediaType} 
+                        height={heroHeight}
+                        onPlay={handleWatchNow}
+                    />
+                </View>
+
+                <View style={styles.contentArea}>
+                    <View style={[
+                        styles.upperContent,
+                        { minHeight: mediaType === 'tv' ? 280 : 0 }
+                    ]}>
+                        {mediaType === 'tv' && detail.seasons && (
+                            <View style={styles.section}>
+                                <EpisodePicker
+                                    tmdbId={tmdbId}
+                                    seasons={detail.seasons}
+                                    currentSeason={season}
+                                    currentEpisode={episode}
+                                    onSelect={(s, e) => {
+                                        setSeason(s);
+                                        setEpisode(e);
+                                        handleEpisodePlay(s, e);
+                                    }}
+                                />
+                            </View>
+                        )}
+                    </View>
+                    
+                    <View style={styles.lowerContentHeader}>
+                        <View style={styles.rowsTopBorder} />
+                    </View>
+                </View>
+            </View>
+        );
+    }, [detail, mediaType, season, episode, screenWidth, insets.top]);
 
     if (loading || !detail) {
         return (
-            <View className="flex-1 bg-black justify-center items-center">
+            <View style={styles.loadingContainer}>
                 <Stack.Screen options={{ headerShown: false }} />
-                <ActivityIndicator size="large" color="#e50914" />
+                <FireLoader />
             </View>
         );
     }
 
-    const title = detail.title || detail.name || 'Unknown';
-    const year = (detail.releaseDate || detail.firstAirDate || '').substring(0, 4);
-    const rating = detail.voteAverage ? detail.voteAverage.toFixed(1) : 'N/A';
-    const runtime = detail.runtime ? `${Math.floor(detail.runtime / 60)}h ${detail.runtime % 60}m` : '';
-    const genres = detail.genres?.map(g => g.name).join(' · ') || '';
-    const backdropUrl = detail.backdropPath ? `https://image.tmdb.org/t/p/w780${detail.backdropPath}` : null;
-    const posterUrl = detail.posterPath ? `https://image.tmdb.org/t/p/w342${detail.posterPath}` : null;
-
     return (
-        <View className="flex-1 bg-black">
+        <View style={styles.root}>
             <Stack.Screen options={{ headerShown: false }} />
-            <StatusBar barStyle="light-content" />
+            <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-            <ScrollView className="flex-1" bounces={false}>
-                {/* Backdrop area */}
-                <View className="relative" style={{ width: SCREEN_WIDTH, height: PLAYER_HEIGHT + 60 }}>
-                    {backdropUrl && (
-                        <Image
-                            source={{ uri: backdropUrl }}
-                            className="w-full h-full"
-                            resizeMode="cover"
-                        />
-                    )}
-                    <View 
-                        className="absolute inset-0 bg-transparent opacity-80" 
-                        style={{ borderBottomWidth: 80, borderBottomColor: '#000' }}
-                    />
+            <TopHeader scrollY={scrollY} />
 
-                    {/* Back button */}
-                    <TouchableOpacity 
-                        className="absolute top-[50px] left-4 w-10 h-10 rounded-full bg-black/50 justify-center items-center" 
-                        onPress={() => router.back()} 
-                        // @ts-ignore
-                        isTVSelectable={true}
-                    >
-                        <Ionicons name="arrow-back" size={24} color="#fff" />
-                    </TouchableOpacity>
-
-                    {/* Play button overlay */}
-                    <TouchableOpacity 
-                        className="absolute inset-0 justify-center items-center" 
-                        onPress={handlePlay} 
-                        // @ts-ignore
-                        isTVSelectable={true} 
-                        hasTVPreferredFocus={true}
-                    >
-                        <View 
-                            className={`bg-netflix-red/85 justify-center items-center pl-1 ${IS_TV ? "w-20 h-20 rounded-[40px]" : "w-[72px] h-[72px] rounded-[36px]"}`}
-                        >
-                            <Ionicons name="play" size={IS_TV ? 48 : 40} color="#fff" />
-                        </View>
-                    </TouchableOpacity>
-                </View>
-
-                {/* Info section */}
-                <View className={`px-4 pt-4 ${IS_TV ? "px-12 pt-8" : ""}`}>
-                    <View className="flex-row mb-3">
-                        <View className="flex-1">
-                            <HText 
-                                className={`font-bold mb-2 ${IS_TV ? "text-5xl mb-4" : "text-2xl"}`}
-                            >
-                                {title}
-                            </HText>
-                            <View className="flex-row items-center gap-3 mb-1">
-                                {year ? <HText className="text-[#888] text-[13px]">{year}</HText> : null}
-                                {rating !== 'N/A' && (
-                                    <View className="flex-row items-center gap-1 bg-yellow-400/10 px-2 py-0.5 rounded-full">
-                                        <Ionicons name="star" size={12} color="#ffd700" />
-                                        <HText className="text-yellow-500 text-[13px] font-semibold">{rating}</HText>
-                                    </View>
-                                )}
-                                {runtime ? <HText className="text-[#888] text-[13px]">{runtime}</HText> : null}
-                                {mediaType === 'tv' && detail.numberOfSeasons && (
-                                    <HText className="text-[#888] text-[13px]">
-                                        {detail.numberOfSeasons} Season{detail.numberOfSeasons > 1 ? 's' : ''}
-                                    </HText>
-                                )}
-                            </View>
-                            {genres ? <HText className="text-[#666] text-[13px] mt-1">{genres}</HText> : null}
-                        </View>
-
-                        {/* Poster thumbnail next to title */}
-                        {posterUrl && !IS_TV && (
-                            <Image source={{ uri: posterUrl }} className="w-20 h-30 rounded-lg ml-4" resizeMode="cover" />
-                        )}
-                    </View>
-
-                    {/* Action buttons */}
-                    <View className="flex-row gap-3 mb-4">
-                        <TouchableOpacity 
-                            className={`flex-1 flex-row bg-white rounded-lg justify-center items-center gap-2 ${IS_TV ? "py-4 px-8" : "py-3"}`} 
-                            onPress={handlePlay} 
-                            // @ts-ignore
-                            isTVSelectable={true} 
-                        >
-                            <Ionicons name="play" size={IS_TV ? 28 : 20} color="#000" />
-                            <HText className={`text-black font-bold ${IS_TV ? "text-[22px]" : "text-base"}`}>
-                                Play
-                            </HText>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            className="items-center justify-center px-4 gap-1"
-                            onPress={handleToggleFavorite}
-                            disabled={favLoading}
-                            // @ts-ignore
-                            isTVSelectable={true}
-                        >
-                            {favLoading ? (
-                                <ActivityIndicator size="small" color="#fff" />
-                            ) : (
-                                <Ionicons
-                                    name={isFavorite ? 'heart' : 'heart-outline'}
-                                    size={IS_TV ? 32 : 24}
-                                    color={isFavorite ? '#e50914' : '#fff'}
-                                />
-                            )}
-                            <HText className={`text-[#aaa] ${IS_TV ? "text-base" : "text-[11px]"}`}>
-                                {isFavorite ? 'Saved' : 'Save'}
-                            </HText>
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Overview */}
-                    {detail.overview ? (
-                        <HText 
-                            className={`text-[#ccc] leading-5 mb-4 ${IS_TV ? "text-lg leading-7" : "text-sm"}`}
-                        >
-                            {detail.overview}
-                        </HText>
-                    ) : null}
-                </View>
-
-                {/* Provider selector */}
-                <ProviderSelector
-                    providers={providers}
-                    currentProvider={provider}
-                    onSelect={handleProviderChange}
-                    onFixStream={handleFixStream}
-                />
-
-                {/* Episode picker (TV only) */}
-                {mediaType === 'tv' && detail.seasons && detail.seasons.length > 0 && (
-                    <EpisodePicker
-                        tmdbId={tmdbId}
-                        seasons={detail.seasons}
-                        currentSeason={season}
-                        currentEpisode={episode}
-                        onSelect={handleEpisodeSelect}
-                    />
+            <FlashList
+                data={rows}
+                renderItem={renderRow}
+                ListHeaderComponent={ListHeader}
+                onScroll={Animated.event(
+                    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+                    { useNativeDriver: false }
                 )}
+                contentContainerStyle={{
+                    paddingBottom: insets.bottom + 100,
+                    backgroundColor: Colors.surface,
+                }}
+                showsVerticalScrollIndicator={false}
+            />
 
-                {/* Similar content */}
-                {similar.length > 0 && (
-                    <ContentRow
-                        title="More Like This"
-                        items={similar.map(s => ({
-                            id: s.id,
-                            title: s.title || s.name,
-                            name: s.name || s.title,
-                            poster_path: s.posterPath,
-                            content_type: (s.type as 'movie' | 'tv') || mediaType,
-                        }))}
-                        type={mediaType}
-                    />
-                )}
-
-                <View className="h-[60px]" />
-            </ScrollView>
+            <ServerPicker
+                visible={pickerVisible}
+                onClose={() => setPickerVisible(false)}
+                onSelect={handleServerSelect}
+                title="Select Server"
+                subtitle={playbackTarget?.title}
+            />
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    root: {
+        flex: 1,
+        backgroundColor: Colors.bg,
+    },
+    loadingContainer: {
+        flex: 1,
+        backgroundColor: Colors.bg,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    scroll: {
+        flex: 1,
+    },
+    scrollContent: {
+        // No static bottom padding, handled by lowerContent dynamic padding
+    },
+    heroWrap: {
+        width: '100%',
+        alignItems: 'center',
+        paddingHorizontal: S.lg,
+    },
+    contentArea: {
+        marginTop: -40, // Hero overlap
+    },
+    upperContent: {
+        backgroundColor: 'rgba(255,255,255,0.02)',
+        borderTopLeftRadius: 40,
+        borderTopRightRadius: 40,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.06)',
+        paddingTop: 32,
+        paddingBottom: 32,
+        // minHeight handled dynamically in component
+    },
+    lowerContent: {
+        backgroundColor: Colors.surface, // Different BG color for separation
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+        paddingTop: 24,
+        // paddingBottom handled dynamically in component
+        marginTop: -16, // Slight overlap for the curve effect
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.05)',
+    },
+    lowerContentHeader: {
+        width: '100%',
+        paddingVertical: 10,
+    },
+    rowsTopBorder: {
+        height: 4,
+        width: 32,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: 2,
+        alignSelf: 'center',
+        marginBottom: 16,
+    },
+    section: {
+        width: '100%',
+    },
+});
