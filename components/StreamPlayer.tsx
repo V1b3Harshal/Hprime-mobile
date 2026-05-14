@@ -32,11 +32,12 @@ export interface StreamPlayerProps {
   workerUrl: string;
   onProgress?: (seconds: number, duration: number) => void;
   onAdBlocked?: () => void;
+  onFullscreenRequest?: () => void;
   refreshKey: number;
 }
 
 export default function StreamPlayer({
-  tmdbId, mediaType, season, episode, provider, workerUrl, onProgress, onAdBlocked, refreshKey,
+  tmdbId, mediaType, season, episode, provider, workerUrl, onProgress, onAdBlocked, onFullscreenRequest, refreshKey,
 }: StreamPlayerProps) {
   const webViewRef = useRef<WebView>(null);
   const [userAgent, setUserAgent] = useState(pickUA);
@@ -112,6 +113,21 @@ export default function StreamPlayer({
               t.setAttribute('target', '_self');
             }
           }, true);
+
+          // 5. Intercept requestFullscreen — tell React Native to handle it natively.
+          //    Without this, the iframe's fullscreen API temporarily unlocks orientation
+          //    and the OS snaps to portrait before re-applying landscape.
+          var _origRequestFullscreen = Element.prototype.requestFullscreen;
+          Element.prototype.requestFullscreen = function() {
+            try {
+              window.ReactNativeWebView && window.ReactNativeWebView.postMessage(
+                JSON.stringify({ type: 'FULLSCREEN_REQUEST' })
+              );
+            } catch(e2) {}
+            // Still call the original so the iframe's internal state is consistent
+            return _origRequestFullscreen ? _origRequestFullscreen.apply(this, arguments) : Promise.resolve();
+          };
+
 
           // 5. Periodic ad element cleanup — but NEVER touch Turnstile/Cloudflare elements
           setInterval(function() {
@@ -337,6 +353,10 @@ export default function StreamPlayer({
             }
             if (data.type === 'PLAYER_EVENT' && onProgress) {
               onProgress(data.data.player_progress, data.data.player_duration);
+            }
+            // Iframe requested fullscreen — tell native to lock landscape
+            if (data.type === 'FULLSCREEN_REQUEST') {
+              onFullscreenRequest?.();
             }
           } catch (e) { }
         }}

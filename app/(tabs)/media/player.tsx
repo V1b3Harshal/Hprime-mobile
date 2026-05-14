@@ -109,6 +109,8 @@ export default function PlayerScreen() {
     }, []);
 
     useEffect(() => {
+        const isClosingRef = { value: false };
+
         async function init() {
             if (Platform.OS !== 'web') {
                 // Force Landscape for the player
@@ -119,12 +121,33 @@ export default function PlayerScreen() {
         }
         init();
 
+        // ─── Re-lock landscape if anything (e.g. iframe fullscreen) drifts us to portrait ─
+        // The iframe's own fullscreen button can temporarily unlock orientation;
+        // we counter it by listening for orientation changes and snapping back.
+        let orientationSub: { remove: () => void } | null = null;
+        if (Platform.OS !== 'web') {
+            orientationSub = ScreenOrientation.addOrientationChangeListener((evt) => {
+                if (isClosingRef.value) return; // don't fight our own exit sequence
+                const o = evt.orientationInfo.orientation;
+                // If we somehow landed in portrait, snap back to landscape
+                if (
+                    o === ScreenOrientation.Orientation.PORTRAIT_UP ||
+                    o === ScreenOrientation.Orientation.PORTRAIT_DOWN
+                ) {
+                    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+                }
+            });
+        }
+
         const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+            isClosingRef.value = true;
             handleClose();
             return true;
         });
 
         return () => {
+            isClosingRef.value = true;
+            orientationSub?.remove();
             backSub.remove();
             StatusBar.setHidden(false, 'fade');
             endSession();
@@ -334,6 +357,12 @@ export default function PlayerScreen() {
                         refreshKey={refreshKey}
                         onProgress={handleProgress}
                         onAdBlocked={handleAdBlocked}
+                        onFullscreenRequest={() => {
+                            // Re-lock landscape when the iframe requests fullscreen
+                            if (Platform.OS !== 'web') {
+                                ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+                            }
+                        }}
                     />
                     
                     {/* Ads Blocked Feedback */}
