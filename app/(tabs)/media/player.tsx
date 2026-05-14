@@ -291,7 +291,8 @@ export default function PlayerScreen() {
                                 style={[styles.reloadBtn, { marginLeft: 12 }]} 
                                 onPress={() => setShowInstructions(true)}
                             >
-                                <Ionicons name="help-circle-outline" size={20} color="rgba(255,255,255,0.8)" />
+                                <Ionicons name="information-circle-outline" size={18} color="#fff" />
+                                <HText variant="tiny" bold color="#fff" style={{ marginLeft: 6 }}>GUIDE</HText>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -348,71 +349,78 @@ export default function PlayerScreen() {
                 {/* Instructions Overlay */}
                 {showInstructions && (
                     <View style={styles.instructionOverlay}>
-                        <View style={[styles.instructionContent, isLandscape && { width: '85%', maxHeight: '95%', padding: 12 }]}>
+                        <View style={[styles.instructionContent, isLandscape && { width: '70%', padding: 20 }]}>
                             <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
-                            <View style={[styles.instructionInner, isLandscape && { flexDirection: 'row', alignItems: 'center', gap: 20, flex: 1 }]}>
-                                <View style={[styles.instructionHeader, isLandscape && { marginBottom: 0, width: '30%' }]}>
-                                    <View style={[styles.iconCircle, isLandscape && { width: 36, height: 36, marginBottom: 4 }]}>
-                                        <Ionicons name="information-circle" size={isLandscape ? 24 : 32} color={Colors.red} />
-                                    </View>
-                                    <HText variant={isLandscape ? "subtitle" : "h3"} style={{ color: '#fff', textAlign: 'center' }}>Quick Instructions</HText>
-                                </View>
+                            
+                            <View style={styles.instructionHeader}>
+                                <HText variant="h3" style={{ color: '#fff' }}>Player Guide</HText>
+                                <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
+                                    Tips for the best viewing experience
+                                </HText>
+                            </View>
 
                             <ScrollView 
                                 style={styles.instructionScroll}
                                 contentContainerStyle={styles.instructionScrollContent}
                                 showsVerticalScrollIndicator={false}
                             >
-                                <View style={styles.instructionGrid}>
-                                    <View style={styles.instructionItem}>
-                                        <View style={styles.miniIcon}>
-                                            <Ionicons name="resize" size={18} color={Colors.red} />
+                                <View style={styles.instructionList}>
+                                    <View style={styles.guideItem}>
+                                        <View style={styles.guideIcon}>
+                                            <Ionicons name="shield-checkmark" size={20} color={Colors.red} />
                                         </View>
-                                        <View style={styles.instructionTextWrap}>
-                                            <HText variant="body" bold style={{ color: '#fff' }}>Resize</HText>
-                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Double tap video</HText>
-                                        </View>
-                                    </View>
-
-                                    <View style={styles.instructionItem}>
-                                        <View style={styles.miniIcon}>
-                                            <Ionicons name="options" size={18} color={Colors.red} />
-                                        </View>
-                                        <View style={styles.instructionTextWrap}>
-                                            <HText variant="body" bold style={{ color: '#fff' }}>Servers</HText>
-                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Switch for better speed</HText>
+                                        <View style={styles.guideText}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Ad-Free Experience</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                                                Our advanced filters automatically block intrusive ads and popups.
+                                            </HText>
                                         </View>
                                     </View>
 
-                                    <View style={styles.instructionItem}>
-                                        <View style={styles.miniIcon}>
-                                            <Ionicons name="refresh" size={18} color={Colors.red} />
+                                    <View style={styles.guideItem}>
+                                        <View style={styles.guideIcon}>
+                                            <Ionicons name="expand-outline" size={20} color={Colors.red} />
                                         </View>
-                                        <View style={styles.instructionTextWrap}>
-                                            <HText variant="body" bold style={{ color: '#fff' }}>Reload</HText>
-                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Fix loading issues</HText>
+                                        <View style={styles.guideText}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Display Scaling</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                                                Double tap the video to toggle between "Fit to Screen" and "Fill Screen".
+                                            </HText>
                                         </View>
                                     </View>
 
-                                    <View style={styles.instructionItem}>
-                                        <View style={styles.miniIcon}>
-                                            <Ionicons name="sync" size={18} color={Colors.red} />
+                                    <View style={styles.guideItem}>
+                                        <View style={styles.guideIcon}>
+                                            <Ionicons name="server-outline" size={20} color={Colors.red} />
                                         </View>
-                                        <View style={styles.instructionTextWrap}>
-                                            <HText variant="body" bold style={{ color: '#fff' }}>Orientation</HText>
-                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>Auto-rotates to landscape</HText>
+                                        <View style={styles.guideText}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Buffering Issues</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                                                If playback is slow, try switching to a different server for better speed.
+                                            </HText>
+                                        </View>
+                                    </View>
+
+                                    <View style={styles.guideItem}>
+                                        <View style={styles.guideIcon}>
+                                            <Ionicons name="refresh-circle-outline" size={20} color={Colors.red} />
+                                        </View>
+                                        <View style={styles.guideText}>
+                                            <HText variant="body" bold style={{ color: '#fff' }}>Player Stuck?</HText>
+                                            <HText variant="tiny" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                                                Use the reload button to refresh the stream without losing your progress.
+                                            </HText>
                                         </View>
                                     </View>
                                 </View>
                             </ScrollView>
-                            </View>
 
                             <TouchableOpacity 
-                                style={[styles.gotItBtn, isLandscape && { marginTop: 8, width: '50%' }]}
+                                style={styles.closeGuideBtn}
                                 onPress={() => setShowInstructions(false)}
-                                activeOpacity={0.8}
+                                activeOpacity={0.7}
                             >
-                                <HText variant="body" bold style={{ color: '#fff' }}>Got it</HText>
+                                <HText variant="body" bold style={{ color: '#fff' }}>CLOSE GUIDE</HText>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -575,40 +583,39 @@ const styles = StyleSheet.create({
     instructionScrollContent: {
         paddingVertical: 5,
     },
-    instructionGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-        justifyContent: 'center',
+    instructionList: {
+        width: '100%',
+        gap: 12,
     },
-    instructionItem: {
-        width: '48%',
-        backgroundColor: 'rgba(255,255,255,0.05)',
+    guideItem: {
+        flexDirection: 'row',
+        backgroundColor: 'rgba(255,255,255,0.03)',
+        padding: 12,
         borderRadius: 16,
-        padding: 10,
-        flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 14,
     },
-    miniIcon: {
-        width: 28,
-        height: 28,
-        borderRadius: 8,
-        backgroundColor: 'rgba(255,255,255,0.05)',
+    guideIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: 'rgba(229, 9, 20, 0.1)',
         justifyContent: 'center',
         alignItems: 'center',
     },
-    instructionTextWrap: {
+    guideText: {
         flex: 1,
     },
-    gotItBtn: {
-        backgroundColor: Colors.red,
+    closeGuideBtn: {
+        backgroundColor: 'rgba(255,255,255,0.1)',
         paddingVertical: 12,
-        paddingHorizontal: 40,
-        borderRadius: 12,
+        paddingHorizontal: 30,
+        borderRadius: 30,
         width: '100%',
         alignItems: 'center',
-        ...Shadows.l2,
+        marginTop: 8,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.1)',
     },
     reloadBtn: {
         flexDirection: 'row',
