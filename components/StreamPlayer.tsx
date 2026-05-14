@@ -11,13 +11,16 @@ const log = {
   block: (msg: string) => console.log(`${TAG} 🚫 ${msg}`),
 };
 
-// ─── Fake user agents — rotate on each "Fix Stream" ─────────────────────────
-const USER_AGENTS = [
-  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.165 Mobile Safari/537.36',
-  'Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36',
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+// ─── Mobile-authentic user agents (must match actual mobile fingerprint) ─────
+// Key insight: UA must be a MOBILE agent because the device exposes mobile
+// touch/screen signals. A desktop UA from a mobile device is a red flag.
+const MOBILE_USER_AGENTS = [
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.122 Mobile Safari/537.36',
+  'Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.122 Mobile Safari/537.36',
+  'Mozilla/5.0 (Linux; Android 13; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.165 Mobile Safari/537.36',
+  'Mozilla/5.0 (Linux; Android 14; Pixel 7a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.122 Mobile Safari/537.36',
 ];
-const pickUA = () => USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+const pickUA = () => MOBILE_USER_AGENTS[Math.floor(Math.random() * MOBILE_USER_AGENTS.length)];
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 export interface StreamPlayerProps {
@@ -69,164 +72,186 @@ export default function StreamPlayer({
       : `${base}&cb=${cb}`;
   }, [provider, mediaType, tmdbId, season, episode, workerUrl, refreshKey]);
 
+  // ─── Stealth Script (injected BEFORE page loads) ─────────────────────────
+  // Strategy: Be MINIMAL. Only hide the WebView flag and block popups.
+  // Do NOT spoof plugins, languages, etc. — Turnstile cross-checks these
+  // against the actual platform and inconsistencies RAISE the bot score.
   const beforeJS = useMemo(() => {
-    // ─── Core Stealth Script ──────────────────────────────────────────────
-    // This script mocks almost everything Turnstile looks for:
-    // 1. WebDriver flag (The big one)
-    // 2. Plugins array (Real browsers have them, WebViews don't)
-    // 3. Languages (Empty in some WebViews)
-    // 4. Permissions API (Missing in many WebViews)
-    // 5. MaxTouchPoints (Physical device signal)
-    const stealthScript = `
+    const stealthCore = `
       (function() {
         try {
-          Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
-          Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
-          Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
-          Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
-          
-          if (!navigator.permissions) {
-            navigator.permissions = {
-              query: (q) => Promise.resolve({ state: 'granted' })
+          // 1. The ONLY critical spoof: hide the webdriver flag.
+          //    This is what every bot detector checks first.
+          Object.defineProperty(navigator, 'webdriver', {
+            get: () => undefined,
+            configurable: true
+          });
+
+          // 2. Chrome runtime stub — real Chrome mobile has this, WebView doesn't.
+          if (!window.chrome) {
+            window.chrome = {
+              runtime: {},
+              loadTimes: function() { return {}; },
+              csi: function() { return {}; },
+              app: { isInstalled: false }
             };
           }
 
-          // Spoof dimensions
-          Object.defineProperty(window, 'outerWidth', { get: () => window.innerWidth || 390, configurable: true });
-          Object.defineProperty(window, 'outerHeight', { get: () => window.innerHeight || 844, configurable: true });
-
-          // Block popups and ads aggressively
-          window.open = function() { return { focus: function() {}, close: function() {} }; };
+          // 3. Block popups and ad redirects
+          window.open = function() { return { focus: function(){}, close: function(){}, closed: true, document: { write: function(){}, close: function(){} } }; };
           window.alert = function() {};
           window.confirm = function() { return true; };
           window.prompt = function() { return null; };
 
+          // 4. Prevent _blank targets from triggering new windows
           document.addEventListener('click', function(e) {
             var t = e.target;
             while (t && t.tagName !== 'A') { t = t.parentNode; }
-            if (t && t.tagName === 'A') {
-              // Prevent opening in new window/tab
-              if (t.target === '_blank' || t.getAttribute('target') === '_blank') {
-                t.target = '_self';
-                t.setAttribute('target', '_self');
-              }
-              // Prevent navigation to suspicious domains (not explicitly blocked by WebView)
-              var href = t.href.toLowerCase();
-              if (href.indexOf('cloud') === -1 && href.indexOf('embed') === -1 && href.indexOf(window.location.hostname) === -1) {
-                // If it's not a known provider, it might be an ad
-                // e.g. clicking on the player background
-              }
+            if (t && t.tagName === 'A' && t.target === '_blank') {
+              t.target = '_self';
+              t.setAttribute('target', '_self');
             }
           }, true);
 
-          // Remove ads that might overlay the player
+          // 5. Periodic ad element cleanup — but NEVER touch Turnstile/Cloudflare elements
           setInterval(function() {
-            var selectors = ['.ad-banner', '.adsbygoogle', 'iframe[id*="google_ads"]', 'div[class*="ad-"]', 'div[id*="ad-"]', '.popunder', '.popup'];
+            var selectors = [
+              '.ad-banner', '.adsbygoogle', 'iframe[id*="google_ads"]',
+              'div[class*="popunder"]', 'div[class*="popup"]',
+              'div[id*="pop-"]', '.ads-container'
+            ];
             selectors.forEach(function(s) {
-              document.querySelectorAll(s).forEach(function(el) { el.remove(); });
+              document.querySelectorAll(s).forEach(function(el) {
+                // CRITICAL: never remove Cloudflare/Turnstile elements
+                var html = el.outerHTML || '';
+                if (html.indexOf('cloudflare') === -1 && html.indexOf('turnstile') === -1 && html.indexOf('cf-') === -1) {
+                  el.remove();
+                }
+              });
             });
-          }, 1000);
-        } catch(e) {}
+          }, 2000);
 
-        // Global console suppression
-        window.console.log = function() {};
-        window.console.warn = function() {};
-        window.console.error = function() {};
+          // 6. Suppress console to avoid leaking debug info to the page
+          window.console.log = function() {};
+          window.console.warn = function() {};
+          window.console.error = function() {};
+        } catch(e) {}
       })();
     `;
 
     if (provider === 'embedmaster') {
       return `(function(){
-        ${stealthScript}
-        // Embedmaster specific: debugger/devtool blocking
+        ${stealthCore}
+        // Embedmaster specific: block their debugger/devtools detection
         try {
           var _origSetInterval = window.setInterval;
           window.setInterval = function(fn, ms) {
             if (typeof fn === 'function' && fn.toString().indexOf('debugger') !== -1) return 0;
             return _origSetInterval.apply(window, arguments);
           };
-          
-          var _origCreate = document.createElement;
-          document.createElement = function(tag) {
-            var el = _origCreate.call(document, tag);
-            if (tag.toLowerCase() === 'script') {
-              var _realSetAttribute = el.setAttribute.bind(el);
-              el.setAttribute = function(name, value) {
-                if (name === 'src' && typeof value === 'string' && value.indexOf('devtool') !== -1) return;
-                return _realSetAttribute(name, value);
-              };
-            }
-            return el;
-          };
         } catch(e){}
       })();true;`;
     }
 
-    return `${stealthScript} true;`;
+    return `${stealthCore} true;`;
   }, [provider]);
 
+  // ─── Post-load Script (injected AFTER page loads) ──────────────────────
+  // Focuses on visual cleanup and message forwarding.
+  // The MutationObserver now has a Turnstile-safe whitelist.
   const afterJS = `(function(){
-  var s = document.createElement('style');
-  s.textContent = 'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important}.ad-overlay, .ads-container, .popunder, .popup, #ads, [id*="pop"], [class*="pop"] { display: none !important; pointer-events: none !important; opacity: 0 !important; visibility: hidden !important; }';
-  document.head.appendChild(s);
+    var s = document.createElement('style');
+    s.textContent = 'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important}' +
+      '.ad-overlay,.ads-container,.popunder,.popup,#ads,[id*="pop"],[class*="pop"]{display:none!important;pointer-events:none!important;opacity:0!important;visibility:hidden!important}';
+    document.head.appendChild(s);
 
-  // MutationObserver to catch and kill ads early
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      mutation.addedNodes.forEach((node) => {
-        if (node.nodeType === 1) { // ELEMENT_NODE
-          const tag = node.tagName.toLowerCase();
-          const id = node.id || '';
-          const cls = node.className || '';
-          if (tag === 'iframe' && !id.includes('player') && !cls.includes('player')) {
+    // MutationObserver — kill ad elements but PROTECT Turnstile/Cloudflare iframes
+    var observer = new MutationObserver(function(mutations) {
+      mutations.forEach(function(mutation) {
+        mutation.addedNodes.forEach(function(node) {
+          if (node.nodeType !== 1) return; // only ELEMENT_NODE
+          var tag = node.tagName ? node.tagName.toLowerCase() : '';
+          var id = (node.id || '').toLowerCase();
+          var cls = (node.className && typeof node.className === 'string') ? node.className.toLowerCase() : '';
+          var src = (node.src || '').toLowerCase();
+
+          // NEVER touch Cloudflare / Turnstile elements
+          if (src.indexOf('cloudflare') !== -1 || src.indexOf('turnstile') !== -1 ||
+              id.indexOf('cf-') !== -1 || cls.indexOf('cf-') !== -1 ||
+              id.indexOf('turnstile') !== -1 || cls.indexOf('turnstile') !== -1 ||
+              src.indexOf('challenges') !== -1) {
+            return; // leave it alone
+          }
+
+          // Kill ad iframes (but not the main player iframe)
+          if (tag === 'iframe') {
+            var isPlayer = id.indexOf('player') !== -1 || cls.indexOf('player') !== -1 ||
+                           src.indexOf('embedmaster') !== -1 || src.indexOf('embdmstr') !== -1 ||
+                           src.indexOf('peachify') !== -1;
+            if (!isPlayer) {
+              node.remove();
+              return;
+            }
+          }
+
+          // Kill known ad containers
+          if ((id.indexOf('ad') !== -1 && id.indexOf('load') === -1) ||
+              cls.indexOf('popunder') !== -1 || cls.indexOf('popup') !== -1) {
             node.remove();
           }
-          if (id.includes('ad') || cls.includes('ad') || id.includes('pop') || cls.includes('pop')) {
-            node.remove();
-          }
-        }
+        });
       });
     });
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
 
-  window.addEventListener('message', function(e) {
-    var d = e.data;
-    if (!d) return;
-    try {
-      if (d.source === 'embedmaster_player' || (d.type && d.type === 'PLAYER_EVENT')) {
-        window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(d));
-      }
-    } catch(err){}
-  });
-})();true;`;
+    // Forward player messages to React Native
+    window.addEventListener('message', function(e) {
+      var d = e.data;
+      if (!d) return;
+      try {
+        if (d.source === 'embedmaster_player' || (d.type && d.type === 'PLAYER_EVENT')) {
+          window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(d));
+        }
+      } catch(err){}
+    });
+  })();true;`;
 
+  // ─── Navigation Guard (URL-level ad blocking) ─────────────────────────
   const handleShouldStartLoad = (req: { url: string; isTopFrame?: boolean }) => {
     const url = req.url.toLowerCase();
 
-    // Whitelist core browser protocols
+    // Always allow internal browser protocols
     if (url.startsWith('about:') || url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('javascript:')) {
       return true;
     }
 
-    // Specific ad domains to block immediately
+    // CRITICAL: Always allow Cloudflare / Turnstile challenge domains
+    if (url.includes('challenges.cloudflare.com') ||
+        url.includes('cloudflare.com/cdn-cgi') ||
+        url.includes('turnstile') ||
+        url.includes('cloudflare.com')) {
+      return true;
+    }
+
+    // Known ad domains to hard-block
     const blacklistedDomains = [
-      'googleads', 'doubleclick', 'adnxs', 'rubiconproject', 'pubmatic', 
+      'googleads', 'doubleclick', 'adnxs', 'rubiconproject', 'pubmatic',
       'openx', 'appnexus', 'media.net', 'adform', 'taboola', 'outbrain',
-      'yandex.ru', 'mail.ru', 'onclickads', 'popads', 'propellerads'
+      'yandex.ru', 'mail.ru', 'onclickads', 'popads', 'propellerads',
+      'guarriancha', 'sambaraethoses', 'nectsideaments', 'masonerthoria',
     ];
 
     if (blacklistedDomains.some(domain => url.includes(domain))) {
-      log.block(`BLOCKED DOMAIN: ${url.substring(0, 50)}...`);
+      log.block(`BLOCKED DOMAIN: ${url.substring(0, 80)}...`);
+      onAdBlocked?.();
       return false;
     }
 
     if (provider === 'embedmaster') {
-      // For Embedmaster, we only allow its own domain and its known player engine domains
-      const allowed = url.includes('embedmaster.link') || 
-                      url.includes('embdmstrplayer.com') || 
-                      url.includes('cloudflare.com'); // Needed for Turnstile
-      
+      const allowed = url.includes('embedmaster.link') ||
+                      url.includes('embdmstrplayer.com') ||
+                      url.includes('embdmstr');
+      // Already handled cloudflare above, so just check embedmaster domains
       if (!allowed) {
         log.block(`PREVENTED NAVIGATION: ${url.substring(0, 80)}`);
         onAdBlocked?.();
@@ -236,7 +261,7 @@ export default function StreamPlayer({
     }
 
     if (provider === 'peachify') {
-      const allowed = url.includes('peachify.top') || url.includes('cloudflare.com');
+      const allowed = url.includes('peachify.top');
       if (!allowed) {
         log.block(`PREVENTED NAVIGATION: ${url.substring(0, 80)}`);
         onAdBlocked?.();
@@ -245,8 +270,8 @@ export default function StreamPlayer({
       return true;
     }
 
-    // Default to allowing workerUrl related requests
-    return url.includes(workerUrl) || url.includes('cloudflare.com');
+    // Default: allow workerUrl-related requests
+    return url.includes(workerUrl);
   };
 
   if (Platform.OS === 'web') {
@@ -254,13 +279,13 @@ export default function StreamPlayer({
       <View style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden', position: 'relative' }}>
         <iframe
           src={embedUrl}
-          style={{ 
+          style={{
             position: 'absolute',
             top: 0,
             left: 0,
-            width: '100%', 
-            height: '100%', 
-            border: 'none', 
+            width: '100%',
+            height: '100%',
+            border: 'none',
             overflow: 'hidden',
             display: 'block'
           }}
@@ -282,7 +307,7 @@ export default function StreamPlayer({
             'Referer': embedUrl,
           },
         }}
-        originWhitelist={['https://*', 'http://*', 'about:blank', 'about:srcdoc', 'blob:']}
+        originWhitelist={['https://*', 'http://*', 'about:blank', 'about:srcdoc', 'blob:*']}
         userAgent={userAgent}
         style={{ flex: 1, backgroundColor: '#000' }}
         allowsFullscreenVideo={true}
@@ -290,15 +315,15 @@ export default function StreamPlayer({
         mediaPlaybackRequiresUserAction={false}
         javaScriptEnabled={true}
         domStorageEnabled={true}
-        mixedContentMode="always"
+        mixedContentMode="compatibility"
         cacheEnabled={true}
         scrollEnabled={true}
         incognito={false}
         setSupportMultipleWindows={false}
-        thirdPartyCookiesEnabled={true} // Critical for some verification flows
+        thirdPartyCookiesEnabled={true}
         sharedCookiesEnabled={true}
         injectedJavaScriptBeforeContentLoaded={beforeJS}
-        injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
+        injectedJavaScriptBeforeContentLoadedForMainFrameOnly={true}
         injectedJavaScript={afterJS}
         injectedJavaScriptForMainFrameOnly={false}
         onShouldStartLoadWithRequest={handleShouldStartLoad}
