@@ -27,8 +27,8 @@ const LOADER_CSS = `
   }
 
   .loader {
-    width: 80px;
-    height: 80px;
+    width: 100px;
+    height: 100px;
     position: relative;
     display: inline-block;
     margin: 0 16px;
@@ -36,15 +36,15 @@ const LOADER_CSS = `
 
   .loader:before {
     content: '';
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
     position: absolute;
     display: block;
     background: var(--dot);
-    top: 67px;
-    left: 35px;
-    transform: translate(-30px, -30px);
+    top: 84px;
+    left: 44px;
+    transform: translate(-38px, -38px);
     animation: dotRect var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
   }
 
@@ -81,12 +81,12 @@ const LOADER_CSS = `
   }
 
   .loader.triangle {
-    width: 84px;
+    width: 106px;
   }
 
   .loader.triangle:before {
-    left: 39px;
-    transform: translate(-18px, -30px);
+    left: 48px;
+    transform: translate(-22px, -38px);
     animation: dotTriangle var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
   }
 
@@ -98,8 +98,8 @@ const LOADER_CSS = `
 
   @keyframes dotTriangle {
     33% { transform: translate(0, 0); }
-    66% { transform: translate(18px, -30px); }
-    100% { transform: translate(-18px, -30px); }
+    66% { transform: translate(22px, -38px); }
+    100% { transform: translate(-22px, -38px); }
   }
 
   @keyframes pathRect {
@@ -111,9 +111,9 @@ const LOADER_CSS = `
 
   @keyframes dotRect {
     25% { transform: translate(0, 0); }
-    50% { transform: translate(30px, -30px); }
-    75% { transform: translate(0, -60px); }
-    100% { transform: translate(-30px, -30px); }
+    50% { transform: translate(38px, -38px); }
+    75% { transform: translate(0, -76px); }
+    100% { transform: translate(-38px, -38px); }
   }
 
   @keyframes pathCircle {
@@ -154,9 +154,9 @@ const LOADER_HTML = `
 `;
 
 export function FireLoader({ scale = 1.0 }: { scale?: number }) {
-  // Base dimensions that comfortably fit the 3 icons (80px each + margins)
-  const baseWidth = 360;
-  const baseHeight = 160;
+  // Base dimensions that comfortably fit the 3 icons (100px each + margins)
+  const baseWidth = 420;
+  const baseHeight = 180;
   
   const width = baseWidth * scale;
   const height = baseHeight * scale;

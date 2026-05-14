@@ -231,7 +231,7 @@ export default function PlayerScreen() {
         return (
             <View style={styles.loadingContainer}>
                 <Stack.Screen options={{ headerShown: false }} />
-                <FireLoader />
+                <FireLoader scale={1.2} />
             </View>
         );
     }
@@ -318,7 +318,7 @@ export default function PlayerScreen() {
                     {/* Immediate Feedback on Exit */}
                     {isClosing && (
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', zIndex: 999 }]}>
-                            <FireLoader scale={0.6} />
+                            <FireLoader scale={0.8} />
                         </View>
                     )}
 
@@ -358,11 +358,11 @@ export default function PlayerScreen() {
                                 style={[StyleSheet.absoluteFill, { borderRadius: 32, backgroundColor: Platform.OS === 'android' ? 'rgba(15,15,15,0.85)' : 'transparent' }]} 
                             />
                             <View style={styles.instructionInner}>
-                                <Ionicons name="information-circle" size={48} color={Colors.red} style={{ marginBottom: 12 }} />
-                                <HText variant="h3" bold color="#fff" style={{ marginBottom: 16, textAlign: 'center' }}>Player Controls</HText>
+                                <Ionicons name="information-circle" size={isLandscape ? 32 : 48} color={Colors.red} style={{ marginBottom: isLandscape ? 4 : 12 }} />
+                                <HText variant={isLandscape ? "bodyBold" : "h3"} bold color="#fff" style={{ marginBottom: isLandscape ? 8 : 16, textAlign: 'center' }}>Player Controls</HText>
                                 
                                 <ScrollView 
-                                    style={{ width: '100%', maxHeight: 250 }} 
+                                    style={{ width: '100%', maxHeight: isLandscape ? 120 : 250 }} 
                                     contentContainerStyle={styles.tipList}
                                     showsVerticalScrollIndicator={false}
                                 >
@@ -401,7 +401,7 @@ export default function PlayerScreen() {
                                         }).start(() => setShowInstructions(false));
                                     }}
                                 >
-                                    <HText variant="bodyBold" color="#fff">GOT IT</HText>
+                                    <HText variant="bodyBold" color="#fff" style={{ fontSize: isLandscape ? 13 : 15 }}>GOT IT</HText>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -538,11 +538,11 @@ const styles = StyleSheet.create({
         zIndex: 200,
     },
     instructionContent: {
-        padding: 24,
-        borderRadius: 32,
-        width: '90%',
+        padding: 20,
+        borderRadius: 24,
+        width: '85%',
         maxWidth: 480,
-        maxHeight: '90%',
+        maxHeight: '85%',
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.1)',
@@ -563,15 +563,15 @@ const styles = StyleSheet.create({
         width: '100%',
     },
     tipTextCol: {
-        marginLeft: 16,
+        marginLeft: 12,
         flex: 1,
     },
     dismissBtn: {
         backgroundColor: Colors.red,
-        paddingHorizontal: 40,
-        paddingVertical: 14,
-        borderRadius: 16,
-        marginTop: 10,
+        paddingHorizontal: 30,
+        paddingVertical: 10,
+        borderRadius: 14,
+        marginTop: 0,
         ...Shadows.l2,
     },
 });
