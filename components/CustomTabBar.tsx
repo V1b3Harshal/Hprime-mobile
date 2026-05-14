@@ -81,27 +81,25 @@ export function CustomTabBar({ state, descriptors, navigation }: CustomTabBarPro
   }, []);
 
   const pathname = usePathname();
-
-  // Hide tab bar on specific screens (like the player)
-  // IMPORTANT: This check must be AFTER all hooks to satisfy Rules of Hooks
-  if (pathname.includes('/player')) {
-    return null;
-  }
-
+  const isPlayer = pathname.includes('/player');
 
   return (
-    <Animated.View style={[
-      styles.wrapper,
-      {
-        opacity: entryAnim,
-        transform: [{
-          translateY: entryAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [40, 0]
-          })
-        }]
-      }
-    ]}>
+    <Animated.View
+      pointerEvents={isPlayer ? 'none' : 'auto'}
+      style={[
+        styles.wrapper,
+        {
+          display: isPlayer ? 'none' : 'flex',
+          opacity: entryAnim,
+          transform: [{
+            translateY: entryAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [40, 0]
+            })
+          }]
+        }
+      ]}
+    >
       <BlurView 
         intensity={80} 
         tint="dark" 
