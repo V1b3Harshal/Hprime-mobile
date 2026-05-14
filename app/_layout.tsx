@@ -24,6 +24,7 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { Colors } from '../constants/Theme';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LDRLoader } from '../components/LDRLoader';
+import { AuthTransition } from '../lib/authTransition';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -74,6 +75,10 @@ export default function RootLayout() {
   const [isAppReady, setIsAppReady] = useState(false);
   const overlayOpacity = useRef(new Animated.Value(1)).current;
 
+  // ── Post-auth black dissolve ──
+  const [showAuthOverlay, setShowAuthOverlay] = useState(false);
+  const authOverlayOpacity = useRef(new Animated.Value(1)).current;
+
   const [fontsLoaded, fontError] = useFonts({
     'NetflixSans-Regular': require('../assets/fonts/NetflixSans-Regular.otf'),
     'NetflixSans-Medium': require('../assets/fonts/NetflixSans-Medium.otf'),
@@ -85,25 +90,35 @@ export default function RootLayout() {
     if (fontsLoaded || fontError) {
       SplashScreen.hideAsync();
       
-      // Sequential Boot: Dedicate 100% resources to the cinematic intro for 4s.
-      // Do not mount the heavy app components in the background.
       const timer = setTimeout(() => {
-        // 1. Mount the heavy React Navigation Stack and data providers
         setIsAppReady(true);
 
-        // 2. Smoothly dissolve the loader
         Animated.timing(overlayOpacity, {
           toValue: 0,
           duration: 800,
           useNativeDriver: true,
         }).start(() => {
-          setShowOverlay(false); // Kill overlay completely
+          setShowOverlay(false);
         });
       }, MIN_CINEMATIC_DURATION);
 
       return () => clearTimeout(timer);
     }
   }, [fontsLoaded, fontError]);
+
+  // Register post-auth dissolve listener — fires when login calls AuthTransition.trigger()
+  useEffect(() => {
+    return AuthTransition.onTransition(() => {
+      authOverlayOpacity.setValue(1);
+      setShowAuthOverlay(true);
+      Animated.timing(authOverlayOpacity, {
+        toValue: 0,
+        duration: 500,
+        delay: 100,
+        useNativeDriver: true,
+      }).start(() => setShowAuthOverlay(false));
+    });
+  }, []);
 
   if (!fontsLoaded && !fontError) {
     return null;
@@ -144,6 +159,17 @@ export default function RootLayout() {
               <Stack.Screen name="test-loader" options={{ animation: 'fade' }} />
           </Stack>
         </QueryClientProvider>
+      )}
+
+      {/* ═══ POST-AUTH BLACK DISSOLVE ═══ */}
+      {showAuthOverlay && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: '#000', opacity: authOverlayOpacity, zIndex: 9998, elevation: 9998 },
+          ]}
+        />
       )}
 
       {/* ═══ CINEMATIC OVERLAY ═══ */}

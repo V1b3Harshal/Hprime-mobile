@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
+  Easing,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -50,28 +51,49 @@ export default function HomeScreen() {
 
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const bgAnim = useRef(new Animated.Value(0)).current;
-  const contentFadeAnim = useRef(new Animated.Value(0)).current;
+
+  // Staggered reveal — one Animated.Value per section
+  const heroAnim   = useRef(new Animated.Value(0)).current;
+  const cats$Anim  = useRef(new Animated.Value(0)).current;
+  const rows$Anim  = useRef(new Animated.Value(0)).current;
+
+  const heroY   = useRef(new Animated.Value(18)).current;
+  const cats$Y  = useRef(new Animated.Value(18)).current;
+  const rows$Y  = useRef(new Animated.Value(18)).current;
+
+  const revealSection = (opacity: Animated.Value, translateY: Animated.Value, delay: number) =>
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1, duration: 420, delay,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0, duration: 420, delay,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]);
 
 
   useEffect(() => {
-    // Delay content fade in slightly to let header/dock appear first
-    Animated.timing(contentFadeAnim, {
-      toValue: 1,
-      duration: 800,
-      delay: 600, // Wait for shell (header/dock) to finish entrance
-      useNativeDriver: true,
-    }).start();
-
+    if (!loading) {
+      // Data just arrived — stagger the sections in
+      Animated.stagger(80, [
+        revealSection(heroAnim,  heroY,  0),
+        revealSection(cats$Anim, cats$Y, 0),
+        revealSection(rows$Anim, rows$Y, 0),
+      ]).start();
+    }
 
     const indices: Record<string, number> = { 'All': 0, 'Movies': 1, 'TV Shows': 2, 'My List': 3 };
     const targetIndex = indices[activeCategory] ?? 0;
-
     Animated.timing(bgAnim, {
       toValue: targetIndex,
       duration: 500,
       useNativeDriver: false,
     }).start();
-  }, [activeCategory, bgAnim, contentFadeAnim]);
+  }, [loading, activeCategory, bgAnim]);
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -159,10 +181,12 @@ export default function HomeScreen() {
   const ListHeader = useMemo(() => (
     <View style={styles.webContainer}>
       {trendingMovies.length > 0 && (
-        <HeroCarousel items={trendingMovies} type="movie" />
+        <Animated.View style={{ opacity: heroAnim, transform: [{ translateY: heroY }] }}>
+          <HeroCarousel items={trendingMovies} type="movie" />
+        </Animated.View>
       )}
 
-      <View style={styles.categoriesWrap}>
+      <Animated.View style={[styles.categoriesWrap, { opacity: cats$Anim, transform: [{ translateY: cats$Y }] }]}>
         <View style={styles.categoriesGrid}>
           {CATEGORIES.map((cat) => (
             <TouchableOpacity
@@ -187,10 +211,10 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </View>
-      </View>
+      </Animated.View>
       <View style={styles.rowsTopBorder} />
     </View>
-  ), [trendingMovies, activeCategory]);
+  ), [trendingMovies, activeCategory, heroAnim, heroY, cats$Anim, cats$Y]);
 
   return (
     <View style={styles.root}>
@@ -200,17 +224,17 @@ export default function HomeScreen() {
 
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bgColor, zIndex: -1 }]} />
 
-      <Animated.View style={[styles.root, { opacity: contentFadeAnim }]}>
-        {loading && !refreshing ? (
-          <HomeSkeleton />
-        ) : isEmpty ? (
-          <View style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
-            <HText variant="h2" align="center">Hprime</HText>
-            <HText variant="body" color={Colors.textSecondary} align="center" style={{ marginTop: S.sm }}>
-              No content available. Pull down to refresh.
-            </HText>
-          </View>
-        ) : (
+      {loading && !refreshing ? (
+        <HomeSkeleton />
+      ) : isEmpty ? (
+        <View style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
+          <HText variant="h2" align="center">Hprime</HText>
+          <HText variant="body" color={Colors.textSecondary} align="center" style={{ marginTop: S.sm }}>
+            No content available. Pull down to refresh.
+          </HText>
+        </View>
+      ) : (
+        <Animated.View style={[styles.root, { opacity: rows$Anim, transform: [{ translateY: rows$Y }] }]}>
           <FlashList
             data={rows}
             renderItem={renderRow}
@@ -233,9 +257,8 @@ export default function HomeScreen() {
             }}
             showsVerticalScrollIndicator={false}
           />
-        )}
-      </Animated.View>
-
+        </Animated.View>
+      )}
     </View>
   );
 }

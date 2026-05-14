@@ -12,7 +12,6 @@ import { BlurView } from 'expo-blur';
 import StreamPlayer from '@/components/StreamPlayer';
 import { api } from '@/lib/api';
 import { Colors, Shadows, R } from '@/constants/Theme';
-import { FireLoader } from '@/components/FireLoader';
 import { HText } from '@/components/base/HText';
 
 export default function PlayerScreen() {
@@ -264,9 +263,9 @@ export default function PlayerScreen() {
 
     if (!isReady) {
         return (
-            <View style={styles.loadingContainer}>
+            <View style={[styles.loadingContainer, { backgroundColor: '#000' }]}>
                 <Stack.Screen options={{ headerShown: false }} />
-                <FireLoader />
+                <StatusBar hidden />
             </View>
         );
     }

@@ -12,7 +12,7 @@ import { HeroSlide } from '@/components/HeroSlide';
 import { TopHeader } from '@/components/layout/TopHeader';
 import { EpisodePicker } from '@/components/EpisodePicker';
 import { ContentRow } from '@/components/ContentRow';
-import { FireLoader } from '@/components/FireLoader';
+import { MediaDetailSkeleton } from '@/components/skeletons/MediaDetailSkeleton';
 import { ServerPicker } from '@/components/ServerPicker';
 import { useRouter } from 'expo-router';
 import { Colors, S } from '@/constants/Theme';
@@ -266,10 +266,7 @@ export default function MediaDetailScreen() {
         return (
             <View style={styles.root}>
                 <Stack.Screen options={{ headerShown: false }} />
-                <TopHeader scrollY={new Animated.Value(0)} />
-                <View style={styles.loadingContainer}>
-                    <FireLoader />
-                </View>
+                <MediaDetailSkeleton />
             </View>
         );
     }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, StyleSheet, Dimensions, ViewStyle } from 'react-native';
-import { Colors } from '../../constants/Theme';
+import { View, Animated, StyleSheet, ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 interface SkeletonProps {
   width?: number | string;
@@ -9,48 +9,65 @@ interface SkeletonProps {
   style?: ViewStyle;
 }
 
-export const Skeleton: React.FC<SkeletonProps> = ({ 
-  width = '100%', 
-  height = 20, 
+// Shared animation value — all skeletons shimmer in perfect sync
+const sharedShimmer = new Animated.Value(0);
+let shimmerRunning = false;
+
+function ensureShimmerRunning() {
+  if (shimmerRunning) return;
+  shimmerRunning = true;
+  Animated.loop(
+    Animated.timing(sharedShimmer, {
+      toValue: 1,
+      duration: 1400,
+      useNativeDriver: true,
+    })
+  ).start();
+}
+
+export const Skeleton: React.FC<SkeletonProps> = ({
+  width = '100%',
+  height = 20,
   borderRadius = 4,
-  style 
+  style,
 }) => {
-  const shimmerValue = useRef(new Animated.Value(0)).current;
-
   useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmerValue, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shimmerValue, {
-          toValue: 0,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, [shimmerValue]);
+    ensureShimmerRunning();
+  }, []);
 
-  const opacity = shimmerValue.interpolate({
+  const translateX = sharedShimmer.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.12, 0.25],
+    // Start fully left (off screen) → sweep right past the element
+    outputRange: [-300, 400],
   });
 
   return (
-    <Animated.View
+    <View
       style={[
         {
           width: width as any,
           height: height as any,
           borderRadius,
-          backgroundColor: '#333',
-          opacity,
+          backgroundColor: '#1a1a1a',
+          overflow: 'hidden',
         },
         style,
       ]}
-    />
+    >
+      {/* Shimmer sweep */}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          { transform: [{ translateX }] },
+        ]}
+      >
+        <LinearGradient
+          colors={['transparent', 'rgba(255,255,255,0.055)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+    </View>
   );
 };

@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { router, Link } from 'expo-router';
 import { HText } from '../../components/base/HText';
 import { Logo } from '../../components/Logo';
+import { AuthTransition } from '../../lib/authTransition';
 
 /**
  * Login Screen — matches webapp's (auth)/login page:
@@ -50,6 +51,7 @@ export default function LoginScreen() {
             if (error) {
                 Alert.alert('Login Failed', error.message);
             } else {
+                AuthTransition.set(); // signal root layout to show black dissolve
                 router.replace('/');
             }
         } finally {

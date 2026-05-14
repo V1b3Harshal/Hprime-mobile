@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
 import { View } from 'react-native';
+import { AuthTransition } from '../lib/authTransition';
 
 /**
  * Root Index — Auth Gate
@@ -44,5 +45,8 @@ export default function Index() {
 
     if (status === 'unauth') return <Redirect href="/(auth)/login" />;
     if (status === 'onboarding') return <Redirect href="/(auth)/onboarding" />;
+
+    // Trigger post-auth dissolve if this navigation came from login
+    AuthTransition.trigger();
     return <Redirect href="/(tabs)" />;
 }
