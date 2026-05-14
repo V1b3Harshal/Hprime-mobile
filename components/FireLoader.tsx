@@ -27,24 +27,24 @@ const LOADER_CSS = `
   }
 
   .loader {
-    width: 64px;
-    height: 64px;
+    width: 80px;
+    height: 80px;
     position: relative;
     display: inline-block;
-    margin: 0 24px;
+    margin: 0 16px;
   }
 
   .loader:before {
     content: '';
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     position: absolute;
     display: block;
     background: var(--dot);
-    top: 54px;
-    left: 28px;
-    transform: translate(-24px, -24px);
+    top: 67px;
+    left: 35px;
+    transform: translate(-30px, -30px);
     animation: dotRect var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
   }
 
@@ -81,12 +81,12 @@ const LOADER_CSS = `
   }
 
   .loader.triangle {
-    width: 68px;
+    width: 84px;
   }
 
   .loader.triangle:before {
-    left: 31px;
-    transform: translate(-14px, -24px);
+    left: 39px;
+    transform: translate(-18px, -30px);
     animation: dotTriangle var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
   }
 
@@ -98,8 +98,8 @@ const LOADER_CSS = `
 
   @keyframes dotTriangle {
     33% { transform: translate(0, 0); }
-    66% { transform: translate(14px, -24px); }
-    100% { transform: translate(-14px, -24px); }
+    66% { transform: translate(18px, -30px); }
+    100% { transform: translate(-18px, -30px); }
   }
 
   @keyframes pathRect {
@@ -111,9 +111,9 @@ const LOADER_CSS = `
 
   @keyframes dotRect {
     25% { transform: translate(0, 0); }
-    50% { transform: translate(24px, -24px); }
-    75% { transform: translate(0, -48px); }
-    100% { transform: translate(-24px, -24px); }
+    50% { transform: translate(30px, -30px); }
+    75% { transform: translate(0, -60px); }
+    100% { transform: translate(-30px, -30px); }
   }
 
   @keyframes pathCircle {
@@ -128,6 +128,7 @@ const LOADER_HTML = `
 <!DOCTYPE html>
 <html>
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>${LOADER_CSS}</style>
 </head>
 <body>
@@ -152,9 +153,13 @@ const LOADER_HTML = `
 </html>
 `;
 
-export function FireLoader({ scale = 1.3 }: { scale?: number }) {
-  const width = 400 * scale;
-  const height = 180 * scale;
+export function FireLoader({ scale = 1.0 }: { scale?: number }) {
+  // Base dimensions that comfortably fit the 3 icons (80px each + margins)
+  const baseWidth = 360;
+  const baseHeight = 160;
+  
+  const width = baseWidth * scale;
+  const height = baseHeight * scale;
 
   if (Platform.OS === 'web') {
     return (
@@ -185,7 +190,12 @@ export function FireLoader({ scale = 1.3 }: { scale?: number }) {
     <View style={[styles.container, { width, height }]}>
       <WebView
         source={{ html: LOADER_HTML }}
-        style={[styles.webview, { transform: [{ scale }] }]}
+        style={{
+          width: baseWidth,
+          height: baseHeight,
+          backgroundColor: 'transparent',
+          transform: [{ scale }]
+        }}
         scrollEnabled={false}
         bounces={false}
         originWhitelist={['*']}
@@ -199,11 +209,6 @@ const styles = StyleSheet.create({
   container: {
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'transparent',
-  },
-  webview: {
-    width: 250,
-    height: 100,
     backgroundColor: 'transparent',
   },
 });
