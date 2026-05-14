@@ -28,11 +28,12 @@ export interface StreamPlayerProps {
   provider: string;
   workerUrl: string;
   onProgress?: (seconds: number, duration: number) => void;
+  onAdBlocked?: () => void;
   refreshKey: number;
 }
 
 export default function StreamPlayer({
-  tmdbId, mediaType, season, episode, provider, workerUrl, onProgress, refreshKey,
+  tmdbId, mediaType, season, episode, provider, workerUrl, onProgress, onAdBlocked, refreshKey,
 }: StreamPlayerProps) {
   const webViewRef = useRef<WebView>(null);
   const [userAgent, setUserAgent] = useState(pickUA);
@@ -228,6 +229,7 @@ export default function StreamPlayer({
       
       if (!allowed) {
         log.block(`PREVENTED NAVIGATION: ${url.substring(0, 80)}`);
+        onAdBlocked?.();
         return false;
       }
       return true;
@@ -237,6 +239,7 @@ export default function StreamPlayer({
       const allowed = url.includes('peachify.top') || url.includes('cloudflare.com');
       if (!allowed) {
         log.block(`PREVENTED NAVIGATION: ${url.substring(0, 80)}`);
+        onAdBlocked?.();
         return false;
       }
       return true;

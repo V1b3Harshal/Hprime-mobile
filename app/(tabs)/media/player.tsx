@@ -34,7 +34,9 @@ export default function PlayerScreen() {
     const [isReloading, setIsReloading] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isHeaderVisible, setIsHeaderVisible] = useState(true);
-    const [showInstructions, setShowInstructions] = useState(true);
+    const [showInstructions, setShowInstructions] = useState(false);
+    const [adBlockedNotice, setAdBlockedNotice] = useState(false);
+    const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const instructionsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const headerOpacity = useRef(new Animated.Value(1)).current;
@@ -170,24 +172,12 @@ export default function PlayerScreen() {
     useEffect(() => {
         showControls();
         
-        // Show instructions on load
-        Animated.timing(instructionsOpacity, {
-            toValue: 1,
-            duration: 500,
-            useNativeDriver: true,
-        }).start();
-
-        instructionsTimeoutRef.current = setTimeout(() => {
-            Animated.timing(instructionsOpacity, {
-                toValue: 0,
-                duration: 500,
-                useNativeDriver: true,
-            }).start(() => setShowInstructions(false));
-        }, 5000);
-
+        // Removed auto-show of instructions as per user request
+        
         return () => { 
             if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
             if (instructionsTimeoutRef.current) clearTimeout(instructionsTimeoutRef.current);
+            if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
         };
     }, [showControls]);
 
@@ -200,21 +190,34 @@ export default function PlayerScreen() {
         }
         await endSession();
 
+        // Restore Portrait before navigating back to fix layout bugs
+        if (Platform.OS !== 'web') {
+            await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+        }
+
         Animated.parallel([
             Animated.timing(exitOpacity, {
                 toValue: 0,
-                duration: 350,
+                duration: 250,
                 useNativeDriver: true,
             }),
             Animated.timing(exitScale, {
-                toValue: 0.92,
-                duration: 350,
+                toValue: 0.95,
+                duration: 250,
                 useNativeDriver: true,
             })
         ]).start(() => {
             router.back();
         });
     }, [endSession, router]);
+
+    const handleAdBlocked = useCallback(() => {
+        setAdBlockedNotice(true);
+        if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
+        noticeTimeoutRef.current = setTimeout(() => {
+            setAdBlockedNotice(false);
+        }, 2500);
+    }, []);
 
     const lastSentProgressRef = useRef(0);
 
@@ -318,12 +321,16 @@ export default function PlayerScreen() {
                         workerUrl={workerUrl}
                         refreshKey={refreshKey}
                         onProgress={handleProgress}
+                        onAdBlocked={handleAdBlocked}
                     />
-
-                    {/* Immediate Feedback on Exit */}
-                    {isClosing && (
-                        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center', alignItems: 'center', zIndex: 999 }]}>
-                            <FireLoader scale={0.65} />
+                    
+                    {/* Ads Blocked Feedback */}
+                    {adBlockedNotice && (
+                        <View style={styles.adNoticeOverlay} pointerEvents="none">
+                            <Animated.View style={styles.adNoticeContent}>
+                                <Ionicons name="shield-checkmark" size={24} color={Colors.red} />
+                                <HText variant="bodyBold" color="#fff" style={{ marginLeft: 10 }}>ADS SKIPPED</HText>
+                            </Animated.View>
                         </View>
                     )}
 
@@ -336,15 +343,7 @@ export default function PlayerScreen() {
                     )}
                 </View>
                 
-                {/* Visual Cue */}
-                {!isLandscape && !isHeaderVisible && (
-                    <View style={styles.cueContainer}>
-                        <Ionicons name="scan-outline" size={20} color="rgba(255,255,255,0.2)" />
-                        <HText variant="tiny" color="rgba(255,255,255,0.2)" style={{ marginTop: 8 }}>
-                            Use player controls for full screen
-                        </HText>
-                    </View>
-                )}
+                {/* Main center content */}
 
                 {/* Instructions Overlay */}
                 {showInstructions && (
@@ -617,9 +616,24 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.1)',
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 20,
+        borderRadius: 12,
+    },
+    adNoticeOverlay: {
+        position: 'absolute',
+        top: '20%',
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+        zIndex: 500,
+    },
+    adNoticeContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.85)',
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderRadius: 30,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.2)',
+        borderColor: 'rgba(229, 9, 20, 0.4)',
     },
 });
-
