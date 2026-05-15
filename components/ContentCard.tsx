@@ -26,13 +26,13 @@ export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: 
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isHovered, setIsHovered] = useState(false);
-  const [isFavorite, setIsFavorite] = useState(item.is_favorite ?? false);
+  const [isInWatchlist, setIsInWatchlist] = useState(item.is_in_watchlist ?? false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const pulseAnim = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
-    setIsFavorite(item.is_favorite ?? false);
-  }, [item.is_favorite]);
+    setIsInWatchlist(item.is_in_watchlist ?? false);
+  }, [item.is_in_watchlist]);
 
   useEffect(() => {
     if (!isImageLoaded) {
@@ -50,11 +50,11 @@ export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: 
   const mediaType = type || (item.media_type as any) || item.content_type || 'movie';
   const id = item.id || item.content_id;
 
-  const { mutate: toggleFavorite, isPending } = useMutation({
+  const { mutate: toggleWatchlist, isPending } = useMutation({
     mutationFn: async () => {
       const title = item.title || item.name || '';
       const posterPath = item.poster_path || '';
-      return api.post(`/v1/user/favorites/${id}`, {
+      return api.post(`/v1/user/watchlist/${id}`, {
         contentType: mediaType,
         title,
         posterPath,
@@ -62,20 +62,20 @@ export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: 
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['homeContent'] });
-      setIsFavorite(prev => !prev);
+      setIsInWatchlist(prev => !prev);
     },
     onError: (err) => {
-      console.warn('[ContentCard] Failed to toggle favorite:', err);
-      setIsFavorite(item.is_favorite ?? false);
+      console.warn('[ContentCard] Failed to toggle watchlist:', err);
+      setIsInWatchlist(item.is_in_watchlist ?? false);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['homeContent'] });
     }
   });
 
-  const handleToggleFavorite = (e: GestureResponderEvent) => {
+  const handleToggleWatchlist = (e: GestureResponderEvent) => {
     e.stopPropagation();
-    toggleFavorite();
+    toggleWatchlist();
   };
 
   const imageUrl =
@@ -145,10 +145,10 @@ export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: 
           <View style={styles.placeholder} />
         )}
 
-        {/* Favorite Heart Toggle */}
+        {/* Watchlist Toggle */}
         <TouchableOpacity
-          style={styles.heartBtn}
-          onPress={handleToggleFavorite}
+          style={styles.watchlistBtn}
+          onPress={handleToggleWatchlist}
           activeOpacity={0.7}
           disabled={isPending}
           {...({
@@ -157,9 +157,9 @@ export const ContentCard = memo(({ item, type, variant = 'portrait', isLarge }: 
         >
           <View style={styles.iconShadow}>
             <Ionicons 
-              name={isFavorite ? "heart" : "heart-outline"} 
-              size={variant === 'landscape' ? 20 : 18} 
-              color={isFavorite ? Colors.red : "#fff"} 
+              name={isInWatchlist ? "checkmark-circle" : "add-circle-outline"} 
+              size={variant === 'landscape' ? 22 : 20} 
+              color={isInWatchlist ? Colors.accent : "#fff"} 
             />
           </View>
         </TouchableOpacity>
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 4,
   },
-  heartBtn: {
+  watchlistBtn: {
     position: 'absolute',
     bottom: 4,
     right: 4,

@@ -27,7 +27,7 @@ const CATEGORIES = [
   { id: 'All', icon: 'grid-outline' as const },
   { id: 'Movies', icon: 'ticket-outline' as const },
   { id: 'TV Shows', icon: 'play-circle-outline' as const },
-  { id: 'My List', icon: 'heart-outline' as const },
+  { id: 'My List', icon: 'add-circle-outline' as const },
 ];
 
 export default function HomeScreen() {
@@ -38,7 +38,7 @@ export default function HomeScreen() {
     trendingMovies,
     trendingTv,
     continueWatching,
-    userFavorites,
+    userWatchlist,
     netflixOriginals,
     amazonPrime,
     hboMax,
@@ -107,7 +107,7 @@ export default function HomeScreen() {
     trendingMovies.length === 0 &&
     trendingTv.length === 0 &&
     continueWatching.length === 0 &&
-    userFavorites.length === 0;
+    userWatchlist.length === 0;
 
   const bgColor = bgAnim.interpolate({
     inputRange: [0, 1, 2, 3],
@@ -138,10 +138,10 @@ export default function HomeScreen() {
       if (topRatedTv.length > 0) data.push({ type: 'row', title: 'Top Rated', items: topRatedTv, mediaType: 'tv' });
     } else if (activeCategory === 'My List') {
       if (continueWatching.length > 0) data.push({ type: 'row', title: 'Continue Watching', items: continueWatching.slice(0, 10), variant: 'landscape' });
-      const favMovies = userFavorites.filter(f => f.media_type === 'movie');
-      const favTv = userFavorites.filter(f => f.media_type === 'tv');
-      if (favMovies.length > 0) data.push({ type: 'row', title: 'Favorite Movies', items: favMovies });
-      if (favTv.length > 0) data.push({ type: 'row', title: 'Favorite TV Shows', items: favTv });
+      const watchlistMovies = userWatchlist.filter(f => f.media_type === 'movie');
+      const watchlistTv = userWatchlist.filter(f => f.media_type === 'tv');
+      if (watchlistMovies.length > 0) data.push({ type: 'row', title: 'Movies in My List', items: watchlistMovies });
+      if (watchlistTv.length > 0) data.push({ type: 'row', title: 'TV Shows in My List', items: watchlistTv });
       
       if (data.length === 0) {
         data.push({ type: 'empty' });
@@ -149,16 +149,16 @@ export default function HomeScreen() {
     }
     
     return data;
-  }, [activeCategory, trendingMovies, trendingTv, continueWatching, userFavorites, netflixOriginals, amazonPrime, hboMax, appleTv, topRatedMovies, topRatedTv]);
+  }, [activeCategory, trendingMovies, trendingTv, continueWatching, userWatchlist, netflixOriginals, amazonPrime, hboMax, appleTv, topRatedMovies, topRatedTv]);
 
   const renderRow = useCallback(({ item }: { item: any }) => {
     if (item.type === 'empty') {
       return (
         <View style={styles.emptyListContainer}>
-          <Ionicons name="heart-outline" size={64} color="rgba(255,255,255,0.1)" />
+          <Ionicons name="add-circle-outline" size={64} color="rgba(255,255,255,0.1)" />
           <HText variant="h3" style={{ marginTop: 24 }}>Your List is Empty</HText>
           <HText variant="body" color={Colors.textSecondary} style={{ marginTop: 8, textAlign: 'center', maxWidth: 280 }}>
-            When you find a movie or TV show you love, hit the heart icon to add it to your list.
+            When you find a movie or TV show you want to watch later, hit the plus icon to add it to your list.
           </HText>
         </View>
       );

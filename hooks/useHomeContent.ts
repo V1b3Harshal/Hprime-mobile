@@ -4,7 +4,6 @@
  * - Fetches trending movies + TV + user-specific rows in parallel
  * - Caches results in module-level refs so re-renders are instant
  * - Exposes `refresh()` to manually re-fetch
- * - Exposes `bustFavoritesCache()` to invalidate cache after fav toggle
  */
 import { useQuery } from '@tanstack/react-query';
 import { api, MediaItem } from '../lib/api';
@@ -20,7 +19,7 @@ interface HomeData {
   amazonPrime: MediaItem[];
   hboMax: MediaItem[];
   appleTv: MediaItem[];
-  userFavorites: MediaItem[];
+  userWatchlist: MediaItem[];
   topRatedMovies: MediaItem[];
   topRatedTv: MediaItem[];
 }
@@ -34,7 +33,7 @@ const EMPTY: HomeData = {
   amazonPrime: [],
   hboMax: [],
   appleTv: [],
-  userFavorites: [],
+  userWatchlist: [],
   topRatedMovies: [],
   topRatedTv: [],
 };
@@ -63,7 +62,7 @@ async function fetchAll(): Promise<HomeData> {
     fetch(`${WORKER_URL}/discover/movie?with_watch_providers=119&watch_region=IN&primary_release_date.gte=2024-01-01&sort_by=popularity.desc`).then(r => r.json()),
     fetch(`${WORKER_URL}/discover/tv?with_networks=49&first_air_date.gte=2024-01-01&sort_by=popularity.desc`).then(r => r.json()),
     fetch(`${WORKER_URL}/discover/tv?with_networks=2552&first_air_date.gte=2024-01-01&sort_by=popularity.desc`).then(r => r.json()),
-    api.get('/v1/user/favorites'),
+    api.get('/v1/user/watchlist'),
     fetch(`${WORKER_URL}/movie/top_rated`).then(r => r.json()),
     fetch(`${WORKER_URL}/tv/top_rated`).then(r => r.json()),
   ]);
@@ -98,32 +97,32 @@ async function fetchAll(): Promise<HomeData> {
 
   await Promise.allSettled(heroItems.map(fetchLogo));
 
-  // Favorites from DB have UUID as `id` and TMDB id as `content_id`.
+  // Watchlist items from DB have UUID as `id` and TMDB id as `content_id`.
   // We must build the set from `content_id` (the TMDB id) so comparisons
   // against trending/discovered items (which use TMDB id as their id) work.
-  const rawFavorites = extract(favRes, ['data']) as any[];
-  const favIdSet = new Set(
-    rawFavorites.map((f: any) => String(f.content_id || f.id || ''))
+  const rawWatchlist = extract(favRes, ['data']) as any[];
+  const watchlistIdSet = new Set(
+    rawWatchlist.map((f: any) => String(f.content_id || f.id || ''))
   );
-  const userFavorites = normalize(rawFavorites);
-  const markFav = (items: MediaItem[]) =>
+  const userWatchlist = normalize(rawWatchlist);
+  const markWatchlist = (items: MediaItem[]) =>
     items.map((item) => ({
       ...item,
-      is_favorite: favIdSet.has(String(item.id || item.content_id || '')),
+      is_in_watchlist: watchlistIdSet.has(String(item.id || item.content_id || '')),
     }));
 
   return {
-    trendingMovies: markFav(trendingMovies),
-    trendingTv: markFav(trendingTv),
-    continueWatching: markFav(normalize(extract(cw, ['data']))),
-    recentlyWatched: markFav(normalize(extract(rw, ['data']))),
-    netflixOriginals: markFav(normalize(extract(netflixRes, ['data', 'results']))),
-    amazonPrime: markFav(normalize(extract(primeRes, ['data', 'results']))),
-    hboMax: markFav(normalize(extract(hboRes, ['data', 'results']))),
-    appleTv: markFav(normalize(extract(appleRes, ['data', 'results']))),
-    userFavorites,
-    topRatedMovies: markFav(normalize(extract(topMoviesRes, ['data', 'results']))),
-    topRatedTv: markFav(normalize(extract(topTvRes, ['data', 'results']))),
+    trendingMovies: markWatchlist(trendingMovies),
+    trendingTv: markWatchlist(trendingTv),
+    continueWatching: markWatchlist(normalize(extract(cw, ['data']))),
+    recentlyWatched: markWatchlist(normalize(extract(rw, ['data']))),
+    netflixOriginals: markWatchlist(normalize(extract(netflixRes, ['data', 'results']))),
+    amazonPrime: markWatchlist(normalize(extract(primeRes, ['data', 'results']))),
+    hboMax: markWatchlist(normalize(extract(hboRes, ['data', 'results']))),
+    appleTv: markWatchlist(normalize(extract(appleRes, ['data', 'results']))),
+    userWatchlist,
+    topRatedMovies: markWatchlist(normalize(extract(topMoviesRes, ['data', 'results']))),
+    topRatedTv: markWatchlist(normalize(extract(topTvRes, ['data', 'results']))),
   };
 }
 
