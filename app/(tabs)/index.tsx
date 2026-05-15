@@ -112,7 +112,7 @@ export default function HomeScreen() {
   const bgColor = bgAnim.interpolate({
     inputRange: [0, 1, 2, 3],
     outputRange: [
-      '#121212',
+      '#000000',
       '#1A0507',
       '#121616',
       '#1A1412',

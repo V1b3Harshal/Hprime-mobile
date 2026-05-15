@@ -264,7 +264,7 @@ export default function MediaDetailScreen() {
 
     if (loading || !detail) {
         return (
-            <View style={styles.root}>
+            <View style={[styles.root, { backgroundColor: '#000000' }]}>
                 <Stack.Screen options={{ headerShown: false }} />
                 <MediaDetailSkeleton />
             </View>
@@ -289,7 +289,7 @@ export default function MediaDetailScreen() {
                 )}
                 contentContainerStyle={{
                     paddingBottom: insets.bottom + 100,
-                    backgroundColor: '#121212',
+                    backgroundColor: '#000000',
                 }}
                 showsVerticalScrollIndicator={false}
             />
@@ -308,11 +308,11 @@ export default function MediaDetailScreen() {
 const styles = StyleSheet.create({
     root: {
         flex: 1,
-        backgroundColor: '#121212',
+        backgroundColor: '#000000',
     },
     loadingContainer: {
         flex: 1,
-        backgroundColor: '#121212',
+        backgroundColor: '#000000',
         justifyContent: 'center',
         alignItems: 'center',
     },

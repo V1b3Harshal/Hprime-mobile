@@ -55,7 +55,7 @@ const EpisodeCard = memo(({ ep, isActive, upcoming, onSelect }: { ep: Episode; i
 
     return (
         <TouchableOpacity
-            style={[styles.episodeCard, isActive && styles.episodeCardActive, upcoming && styles.episodeCardUpcoming]}
+            style={[styles.episodeCard, upcoming && styles.episodeCardUpcoming]}
             onPress={() => !upcoming && onSelect(ep.season_number, ep.episode_number)}
             activeOpacity={upcoming ? 1 : 0.8}
         >
@@ -82,12 +82,12 @@ const EpisodeCard = memo(({ ep, isActive, upcoming, onSelect }: { ep: Episode; i
                     {upcoming ? (
                         <Ionicons name="lock-closed" size={18} color="rgba(255,255,255,0.4)" />
                     ) : (
-                        <View style={[styles.modernPlayButton, isActive && styles.modernPlayButtonActive]}>
+                        <View style={styles.modernPlayButton}>
                             <Ionicons 
-                                name={isActive ? "pause" : "play"} 
-                                size={isActive ? 24 : 22} 
-                                color={isActive ? "#fff" : "#000"} 
-                                style={!isActive && { marginLeft: 2 }}
+                                name="play" 
+                                size={22} 
+                                color="#000" 
+                                style={{ marginLeft: 2 }}
                             />
                         </View>
                     )}
@@ -320,7 +320,6 @@ const styles = StyleSheet.create({
     },
     episodeScroll: {
         paddingHorizontal: S.lg,
-        gap: 16,
     },
     episodeCard: {
         width: EPISODE_CARD_WIDTH,
@@ -329,10 +328,10 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.04)',
+        marginRight: 10,
     },
     episodeCardActive: {
-        borderColor: 'rgba(255,255,255,0.12)',
-        backgroundColor: 'rgba(255,255,255,0.02)',
+        // Removed active outline as per user request
     },
     episodeCardUpcoming: {
         opacity: 0.3,
@@ -373,8 +372,7 @@ const styles = StyleSheet.create({
         transform: [{ scale: 0.9 }],
     },
     modernPlayButtonActive: {
-        backgroundColor: Colors.red,
-        transform: [{ scale: 1.05 }],
+        // Removed as per user request
     },
     episodeInfo: {
         padding: 14,
@@ -401,6 +399,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.02)',
         borderRadius: 16,
         overflow: 'hidden',
+        marginRight: 10,
     },
     skeletonImage: {
         width: '100%',
