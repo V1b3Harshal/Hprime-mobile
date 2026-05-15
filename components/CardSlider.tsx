@@ -10,9 +10,10 @@ interface CardSliderProps {
   data: any[];
   renderItem: (info: { item: any; index: number }) => React.ReactElement | null;
   loading?: boolean;
+  estimatedItemSize?: number;
 }
 
-export function CardSlider({ title, data, renderItem, loading }: CardSliderProps) {
+export function CardSlider({ title, data, renderItem, loading, estimatedItemSize = 150 }: CardSliderProps) {
   if (!loading && (!data || data.length === 0)) return null;
 
   return (
@@ -37,6 +38,7 @@ export function CardSlider({ title, data, renderItem, loading }: CardSliderProps
             contentContainerStyle={styles.scroll}
             decelerationRate="fast"
             drawDistance={200}
+            estimatedItemSize={estimatedItemSize}
           />
         </View>
       )}

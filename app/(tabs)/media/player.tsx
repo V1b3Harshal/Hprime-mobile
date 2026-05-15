@@ -369,7 +369,7 @@ export default function PlayerScreen() {
                         <View style={styles.adNoticeOverlay} pointerEvents="none">
                             <Animated.View style={styles.adNoticeContent}>
                                 <Ionicons name="shield-checkmark" size={24} color={Colors.red} />
-                                <HText variant="bodyBold" color="#fff" style={{ marginLeft: 10 }}>ADS SKIPPED</HText>
+                                <HText variant="bodyBold" color="#fff" style={{ marginLeft: 10 }}>ADS SKIPPED CLICK AGAIN TO PLAY</HText>
                             </Animated.View>
                         </View>
                     )}

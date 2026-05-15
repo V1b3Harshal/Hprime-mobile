@@ -8,6 +8,7 @@ import { HText } from '../base/HText';
 import { router } from 'expo-router';
 import Svg, { Path, G } from 'react-native-svg';
 import { supabase } from '../../lib/supabase';
+import { useNotifications } from '../../context/NotificationContext';
 
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
@@ -48,7 +49,7 @@ export function TopHeader({ scrollY }: TopHeaderProps) {
             },
         ]);
     };
-    const unreadCount = 3; // Placeholder for future state management
+    const { unreadCount } = useNotifications();
 
     return (
         <Animated.View style={[
@@ -109,7 +110,7 @@ export function TopHeader({ scrollY }: TopHeaderProps) {
                         <View style={styles.rightSection}>
                             <TouchableOpacity 
                                 style={styles.iconBtn} 
-                                onPress={() => Alert.alert('Coming Soon')}
+                                onPress={() => router.push('/notifications')}
                                 activeOpacity={0.7}
                             >
                                 <View style={styles.notificationWrap}>
@@ -121,6 +122,7 @@ export function TopHeader({ scrollY }: TopHeaderProps) {
                                     )}
                                 </View>
                             </TouchableOpacity>
+
 
                             <TouchableOpacity 
                                 style={styles.iconBtn} 

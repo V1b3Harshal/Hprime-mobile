@@ -99,6 +99,11 @@ const EpisodeCard = memo(({ ep, isActive, upcoming, onSelect }: { ep: Episode; i
                     <HText variant="bodyBold" numberOfLines={1} color={isActive ? "#fff" : "rgba(255,255,255,0.9)"} style={{ flex: 1, fontSize: 13 }}>
                         {ep.name || `Episode ${ep.episode_number}`}
                     </HText>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <HText variant="tiny" color="rgba(255,255,255,0.5)" style={{ fontSize: 10, letterSpacing: 0.3 }}>
+                        {ep.air_date?.replace(/-/g, ' / ') || 'TBA'}
+                    </HText>
                     {ep.runtime && (
                         <HText variant="tiny" color="rgba(255,255,255,0.4)" style={{ fontSize: 9 }}>
                             {ep.runtime} MIN
@@ -109,12 +114,6 @@ const EpisodeCard = memo(({ ep, isActive, upcoming, onSelect }: { ep: Episode; i
                 <HText variant="tiny" color="rgba(255,255,255,0.35)" numberOfLines={2} style={styles.overview}>
                     {ep.overview || "No description available for this episode."}
                 </HText>
-
-                <View style={styles.episodeFooter}>
-                    <HText variant="tiny" color="rgba(255,255,255,0.15)" style={{ fontSize: 8, letterSpacing: 0.5 }}>
-                        AIRED • {ep.air_date?.replace(/-/g, ' / ') || 'TBA'}
-                    </HText>
-                </View>
             </View>
         </TouchableOpacity>
     );
@@ -241,7 +240,7 @@ export function EpisodePicker({ tmdbId, seasons, currentSeason, currentEpisode, 
 
             <View style={styles.episodesSection}>
                 {loadingEpisodes ? (
-                    <View style={styles.episodeScroll}>
+                    <View style={[styles.episodeScroll, { flexDirection: 'row' }]}>
                         <EpisodeSkeleton />
                         <EpisodeSkeleton />
                         <EpisodeSkeleton />
@@ -386,11 +385,6 @@ const styles = StyleSheet.create({
     overview: {
         lineHeight: 14,
         marginBottom: 12,
-    },
-    episodeFooter: {
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(255,255,255,0.03)',
-        paddingTop: 8,
     },
     // Skeleton Styles
     skeletonCard: {

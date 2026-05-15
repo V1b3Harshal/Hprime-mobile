@@ -27,6 +27,8 @@ export default function TabLayout() {
                 <Tabs.Screen name="browse" options={{ title: 'Search' }} />
                 <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
                 
+                <Tabs.Screen name="notifications" options={{ href: null }} />
+                
                 {/* Hidden Media Screens (to keep the bottom dock) */}
                 <Tabs.Screen name="media" options={{ href: null }} />
             </Tabs>

@@ -9,7 +9,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, MediaItem } from '../lib/api';
 import { Colors, S, R, Shadows } from '../constants/Theme';
 import { HText } from './base/HText';
-import { formatPremiumDate } from '../utils/date';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface HeroSlideProps {
@@ -89,9 +88,8 @@ export function HeroSlide({ item, type, height, index = 0, onPlay }: HeroSlidePr
         : 'https://via.placeholder.com/1280x720?text=No+Image';
 
     // Normalize metadata for year and rating
-    const rawReleaseDate = item.release_date || item.first_air_date || (item as any).releaseDate || (item as any).firstAirDate || '';
-    const premiumDate = formatPremiumDate(rawReleaseDate);
-    const year = rawReleaseDate.slice(0, 4);
+    const releaseDate = item.release_date || item.first_air_date || (item as any).releaseDate || (item as any).firstAirDate || '';
+    const year = releaseDate.slice(0, 4);
     
     const voteAverage = item.vote_average || (item as any).voteAverage || 0;
     const rating = voteAverage > 0 ? voteAverage.toFixed(1) : null;
@@ -151,14 +149,9 @@ export function HeroSlide({ item, type, height, index = 0, onPlay }: HeroSlidePr
                     )}
                 </View>
 
-                {/* Metadata Row (Date, Rating, Quality) */}
+                {/* Metadata Row (Year, Rating, Quality) */}
                 <View style={styles.metaRow}>
-                    {premiumDate !== 'TBA' ? (
-                        <View style={[styles.metaBadge, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
-                            <Ionicons name="calendar-outline" size={10} color="rgba(255,255,255,0.6)" style={{ marginRight: 4 }} />
-                            <HText variant="tiny" color="rgba(255,255,255,0.9)" bold>{premiumDate}</HText>
-                        </View>
-                    ) : year ? (
+                    {year ? (
                         <View style={styles.metaBadge}>
                             <HText variant="caption" color="rgba(255,255,255,0.8)" bold>{year}</HText>
                         </View>

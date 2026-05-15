@@ -25,12 +25,19 @@ export function ContentRow({ title, items, type, variant = 'portrait', loading, 
 
   if (!loading && (!items || items.length === 0)) return null;
 
+  // Estimate card width based on variant for FlashList perf
+  const estimatedItemSize = variant === 'landscape'
+    ? (CardSizes.landscape?.width ?? 280) + 10  // card width + margin
+    : (isLarge ? (CardSizes.portrait?.width ?? 120) * 1.2 : (CardSizes.portrait?.width ?? 120)) + 10;
+
   return (
     <CardSlider 
       title={title} 
       loading={loading}
       data={items}
       renderItem={renderItem}
+      estimatedItemSize={Math.round(estimatedItemSize)}
     />
   );
 }
+
