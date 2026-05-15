@@ -27,6 +27,7 @@ export const Colors = {
   textMuted: '#808080',      // Light Gray
   matchGreen: '#46D369',
   ratingGold: '#F5C518',
+  accent: '#46D369',
   error: '#E50914',
   
   overlayDark: 'rgba(0,0,0,0.85)',

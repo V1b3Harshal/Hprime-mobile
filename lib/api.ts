@@ -19,7 +19,7 @@ export interface MediaItem {
   vote_count?: number;
   progress?: number; // 0–1 for continue watching
   logo_path?: string | null;
-  is_favorite?: boolean;
+  is_in_watchlist?: boolean;
 }
 
 import Constants from 'expo-constants';

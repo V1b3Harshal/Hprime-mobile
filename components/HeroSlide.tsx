@@ -22,20 +22,20 @@ interface HeroSlideProps {
 export function HeroSlide({ item, type, height, index = 0, onPlay }: HeroSlideProps) {
     const router = useRouter();
     const queryClient = useQueryClient();
-    const [isFavorite, setIsFavorite] = useState(item.is_favorite ?? false);
+    const [isInWatchlist, setIsInWatchlist] = useState(item.is_in_watchlist ?? false);
 
     useEffect(() => {
-        setIsFavorite(item.is_favorite ?? false);
-    }, [item.is_favorite]);
+        setIsInWatchlist(item.is_in_watchlist ?? false);
+    }, [item.is_in_watchlist]);
 
     const mediaType = type || item.content_type || (item.media_type as any) || 'movie';
     const id = item.content_id || item.id;
     const title = item.title || item.name || 'Untitled';
 
-    const { mutate: toggleFavorite, isPending } = useMutation({
+    const { mutate: toggleWatchlist, isPending } = useMutation({
         mutationFn: async () => {
             const posterPath = item.poster_path || '';
-            return api.post(`/v1/user/favorites/${id}`, {
+            return api.post(`/v1/user/watchlist/${id}`, {
                 contentType: mediaType,
                 title,
                 posterPath,
@@ -43,11 +43,11 @@ export function HeroSlide({ item, type, height, index = 0, onPlay }: HeroSlidePr
         },
         onMutate: async () => {
             await queryClient.cancelQueries({ queryKey: ['homeContent'] });
-            setIsFavorite(prev => !prev);
+            setIsInWatchlist(prev => !prev);
         },
         onError: (err) => {
-            console.warn('[HeroSlide] Failed to toggle favorite:', err);
-            setIsFavorite(item.is_favorite ?? false);
+            console.warn('[HeroSlide] Failed to toggle watchlist:', err);
+            setIsInWatchlist(item.is_in_watchlist ?? false);
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['homeContent'] });
@@ -187,15 +187,15 @@ export function HeroSlide({ item, type, height, index = 0, onPlay }: HeroSlidePr
 
                     <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() => toggleFavorite()} 
+                        onPress={() => toggleWatchlist()} 
                         style={styles.actionIconBtn}
                         disabled={isPending}
                     >
                         <View style={styles.iconShadow}>
                             <Ionicons 
-                                name={isFavorite ? "heart" : "heart-outline"} 
-                                size={28} 
-                                color={isFavorite ? Colors.red : "#fff"} 
+                                name={isInWatchlist ? "checkmark-circle" : "add-circle-outline"} 
+                                size={32} 
+                                color={isInWatchlist ? Colors.accent : "#fff"} 
                             />
                         </View>
                     </TouchableOpacity>

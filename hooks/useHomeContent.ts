@@ -4,6 +4,7 @@
  * - Fetches trending movies + TV + user-specific rows in parallel
  * - Caches results in module-level refs so re-renders are instant
  * - Exposes `refresh()` to manually re-fetch
+ * - Exposes `refresh()` to manually re-fetch
  */
 import { useQuery } from '@tanstack/react-query';
 import { api, MediaItem } from '../lib/api';
