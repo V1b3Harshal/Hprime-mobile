@@ -1,13 +1,16 @@
-import React, { useState, useRef, memo } from 'react';
-import { 
-  View, 
-  StyleSheet, 
-  TouchableOpacity, 
-  Alert, 
+import React, { useState, useRef, memo, useEffect, useCallback } from 'react';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
   Animated,
   Image,
   Dimensions,
-  ImageBackground
+  ImageBackground,
+  TextInput,
+  ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,21 +22,49 @@ import { Colors, S, R, Shadows } from '../../constants/Theme';
 import { supabase } from '../../lib/supabase';
 import { router } from 'expo-router';
 import { BlurView } from 'expo-blur';
+import { useProfile } from '../../hooks/useProfile';
+import * as ImagePicker from 'expo-image-picker';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const HERO_HEIGHT = SCREEN_WIDTH * 0.9;
 
 /**
  * SettingsScreen — Cinematic Design.
- * Optimized for performance and synchronized with the Homepage design system.
+ * Now wired to real backend profile (avatar, name, email).
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
-  
+  const { profile, loading: profileLoading, updateProfile, uploadAvatar, refresh } = useProfile();
+
   // Toggles
   const [notifications, setNotifications] = useState(true);
   const [isFeedbackVisible, setIsFeedbackVisible] = useState(false);
+
+  // Name editing
+  const [nameEditVisible, setNameEditVisible] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [isSavingName, setIsSavingName] = useState(false);
+
+  // Avatar editing
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+
+  // Email from Supabase session
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user?.email) {
+        setSessionEmail(session.user.email);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (profile?.displayName) {
+      setNewName(profile.displayName);
+    }
+  }, [profile?.displayName]);
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -49,12 +80,64 @@ export default function SettingsScreen() {
     ]);
   };
 
+  const handlePickAvatar = useCallback(async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Required', 'Please allow access to your photo library to change your profile picture.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setIsUploadingAvatar(true);
+        try {
+          await uploadAvatar(result.assets[0].uri);
+          Alert.alert('Success', 'Profile picture updated');
+        } catch (e: any) {
+          Alert.alert('Upload Failed', e?.message || 'Could not upload avatar');
+        } finally {
+          setIsUploadingAvatar(false);
+        }
+      }
+    } catch (e) {
+      console.error('Avatar picker error:', e);
+      Alert.alert('Error', 'Failed to open photo library');
+    }
+  }, [uploadAvatar]);
+
+  const handleSaveName = useCallback(async () => {
+    const trimmed = newName.trim();
+    if (trimmed.length < 2) {
+      Alert.alert('Invalid Name', 'Name must be at least 2 characters');
+      return;
+    }
+    setIsSavingName(true);
+    const ok = await updateProfile({ displayName: trimmed });
+    setIsSavingName(false);
+    if (ok) {
+      setNameEditVisible(false);
+      Alert.alert('Saved', 'Your display name has been updated');
+    } else {
+      Alert.alert('Error', 'Failed to update name. Please try again.');
+    }
+  }, [newName, updateProfile]);
+
+  // Determine what to show for avatar
+  const avatarUri = profile?.avatar || null;
+
   return (
     <View style={styles.root}>
       <TopHeader scrollY={scrollY} />
 
-      <Animated.ScrollView 
-        style={styles.scroll} 
+      <Animated.ScrollView
+        style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}
         onScroll={Animated.event(
@@ -65,8 +148,8 @@ export default function SettingsScreen() {
       >
         {/* ── Immersive Profile Hero Section ── */}
         <View style={styles.heroContainer}>
-          <ImageBackground 
-            source={require('../../assets/login-bg.jpg')} 
+          <ImageBackground
+            source={require('../../assets/login-bg.jpg')}
             style={styles.heroImage}
             imageStyle={styles.heroImageInner}
             resizeMode="cover"
@@ -75,37 +158,60 @@ export default function SettingsScreen() {
               colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.4)', Colors.bg]}
               style={StyleSheet.absoluteFill}
             />
-            
+
             <View style={styles.profileHeroContent}>
               <View style={styles.avatarWrap}>
-                <Image 
-                  source={{ uri: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400' }} 
-                  style={styles.avatar} 
-                />
-                <TouchableOpacity style={styles.editAvatarBtn} activeOpacity={0.8}>
-                  <Ionicons name="camera" size={16} color="#000" />
+                {avatarUri ? (
+                  <Image
+                    source={{ uri: avatarUri }}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <View style={[styles.avatar, { backgroundColor: '#1a1a1a', justifyContent: 'center', alignItems: 'center' }]}>
+                    <Ionicons name="person" size={40} color="rgba(255,255,255,0.2)" />
+                  </View>
+                )}
+                <TouchableOpacity
+                  style={[styles.editAvatarBtn, isUploadingAvatar && { opacity: 0.7 }]}
+                  activeOpacity={0.8}
+                  onPress={handlePickAvatar}
+                  disabled={isUploadingAvatar}
+                >
+                  {isUploadingAvatar ? (
+                    <ActivityIndicator size="small" color="#000" />
+                  ) : (
+                    <Ionicons name="camera" size={16} color="#000" />
+                  )}
                 </TouchableOpacity>
               </View>
-              
-              <HText variant="h1" bold style={styles.userName}>Alex Rivera</HText>
+
+              <HText variant="h1" bold style={styles.userName}>
+                {profile?.displayName || 'User'}
+              </HText>
               <HText variant="body" color="rgba(255,255,255,0.6)">Premium Member</HText>
             </View>
           </ImageBackground>
         </View>
 
-        {/* ── Settings Rows Container (Synchronized with Home) ── */}
+        {/* ── Settings Rows Container ── */}
         <View style={styles.rowsContainer}>
-          
+
           <SettingsGroup title="Account Security" bgColor="rgba(255,255,255,0.12)">
-            <SettingsItem 
-              icon="mail-outline" 
-              label="Email Address" 
-              value="alex.rivera@example.com"
+            <SettingsItem
+              icon="mail-outline"
+              label="Email Address"
+              value={sessionEmail || 'Loading...'}
               onPress={() => {}}
             />
-            <SettingsItem 
-              icon="key-outline" 
-              label="Change Password" 
+            <SettingsItem
+              icon="person-outline"
+              label="Display Name"
+              value={profile?.displayName || 'Not set'}
+              onPress={() => setNameEditVisible(true)}
+            />
+            <SettingsItem
+              icon="key-outline"
+              label="Change Password"
               onPress={() => Alert.alert('Check Email', 'A reset link has been sent.')}
             />
           </SettingsGroup>
@@ -116,28 +222,28 @@ export default function SettingsScreen() {
                 <Ionicons name="notifications-outline" size={20} color={Colors.textSecondary} />
               </View>
               <HText variant="body" style={{ flex: 1 }}>Push Notifications</HText>
-              <HSwitch 
-                value={notifications} 
+              <HSwitch
+                value={notifications}
                 onValueChange={setNotifications}
               />
             </View>
-            <SettingsItem 
-              icon="globe-outline" 
-              label="App Language" 
+            <SettingsItem
+              icon="globe-outline"
+              label="App Language"
               value="English (US)"
               onPress={() => {}}
             />
           </SettingsGroup>
 
           <SettingsGroup title="Support & Feedback" bgColor="rgba(255, 255, 255, 0.05)">
-            <SettingsItem 
-              icon="chatbubble-ellipses-outline" 
-              label="Send Feedback" 
+            <SettingsItem
+              icon="chatbubble-ellipses-outline"
+              label="Send Feedback"
               onPress={() => setIsFeedbackVisible(true)}
             />
-            <SettingsItem 
-              icon="document-text-outline" 
-              label="Privacy Policy" 
+            <SettingsItem
+              icon="document-text-outline"
+              label="Privacy Policy"
               onPress={() => {}}
             />
           </SettingsGroup>
@@ -152,7 +258,7 @@ export default function SettingsScreen() {
             </View>
           </SettingsGroup>
 
-          {/* ── Fresh Sign Out Button (Play-Style White Pill) ── */}
+          {/* ── Sign Out Button ── */}
           <View style={styles.logoutWrapper}>
             <TouchableOpacity style={styles.signOutBtn} onPress={handleLogout} activeOpacity={0.8}>
               <Ionicons name="log-out" size={18} color="#000" />
@@ -175,13 +281,13 @@ export default function SettingsScreen() {
               <HText variant="body" color={Colors.textSecondary} style={{ marginTop: 8, marginBottom: 24, textAlign: 'center' }}>
                 Help us improve the Hprime experience
               </HText>
-              
+
               <View style={styles.feedbackInput}>
                 <HText variant="body" color="rgba(255,255,255,0.2)">Type your message...</HText>
               </View>
 
-              <TouchableOpacity 
-                style={styles.submitBtn} 
+              <TouchableOpacity
+                style={styles.submitBtn}
                 onPress={() => {
                   setIsFeedbackVisible(false);
                   Alert.alert('Success', 'Feedback submitted.');
@@ -189,8 +295,50 @@ export default function SettingsScreen() {
               >
                 <HText variant="body" bold color="#fff">Submit</HText>
               </TouchableOpacity>
-              
+
               <TouchableOpacity onPress={() => setIsFeedbackVisible(false)} style={{ marginTop: 16 }}>
+                <HText variant="body" color={Colors.textSecondary}>Cancel</HText>
+              </TouchableOpacity>
+            </View>
+          </BlurView>
+        </View>
+      )}
+
+      {/* ── Name Edit Overlay ── */}
+      {nameEditVisible && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="auto">
+          <BlurView intensity={90} tint="dark" experimentalBlurMethod="dimezisBlurView" style={[styles.feedbackOverlay, { backgroundColor: 'transparent' }]}>
+            <View style={styles.feedbackCard}>
+              <HText variant="h3" bold>Edit Display Name</HText>
+              <HText variant="body" color={Colors.textSecondary} style={{ marginTop: 8, marginBottom: 24, textAlign: 'center' }}>
+                This is how other users will see you
+              </HText>
+
+              <View style={[styles.inputContainer, { marginBottom: 24 }]}>
+                <TextInput
+                  style={styles.input}
+                  value={newName}
+                  onChangeText={setNewName}
+                  placeholder="Enter your name"
+                  placeholderTextColor="rgba(255,255,255,0.3)"
+                  autoCapitalize="words"
+                  maxLength={50}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={styles.submitBtn}
+                onPress={handleSaveName}
+                disabled={isSavingName}
+              >
+                {isSavingName ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <HText variant="body" bold color="#fff">Save</HText>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => setNameEditVisible(false)} style={{ marginTop: 16 }}>
                 <HText variant="body" color={Colors.textSecondary}>Cancel</HText>
               </TouchableOpacity>
             </View>
@@ -218,11 +366,11 @@ const SettingsGroup = memo(({ title, children, bgColor }: { title: string, child
 /**
  * Single settings row - Memoized for performance
  */
-const SettingsItem = memo(({ icon, label, value, onPress }: { 
-  icon: React.ComponentProps<typeof Ionicons>['name'], 
-  label: string, 
+const SettingsItem = memo(({ icon, label, value, onPress }: {
+  icon: React.ComponentProps<typeof Ionicons>['name'],
+  label: string,
   value?: string,
-  onPress: () => void 
+  onPress: () => void
 }) => (
   <TouchableOpacity style={styles.item} onPress={onPress} activeOpacity={0.6}>
     <View style={styles.iconWrap}>
@@ -316,7 +464,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.1)', 
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   item: {
     flexDirection: 'row',
@@ -379,5 +527,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 24,
-  }
+  },
+  inputContainer: {
+    width: '100%',
+    height: 56,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+  },
+  input: {
+    color: '#fff',
+    fontSize: 16,
+    paddingHorizontal: 16,
+  },
 });

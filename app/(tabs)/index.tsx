@@ -22,6 +22,7 @@ import { HText } from '../../components/base/HText';
 import { HomeSkeleton } from '../../components/skeletons/HomeSkeleton';
 import { useHomeContent } from '../../hooks/useHomeContent';
 import { Colors, S } from '../../constants/Theme';
+import OnboardingGuard from '../../components/auth/OnboardingGuard';
 
 const CATEGORIES = [
   { id: 'All', icon: 'grid-outline' as const },
@@ -219,6 +220,8 @@ export default function HomeScreen() {
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+
+      <OnboardingGuard />
 
       <TopHeader scrollY={scrollY} />
 

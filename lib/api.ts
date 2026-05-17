@@ -60,17 +60,40 @@ export async function getDeviceFingerprint() {
     return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
 }
 
+// ─────────────────────────────────────────────────────────
+// Error Class
+// ─────────────────────────────────────────────────────────
+export class ApiError extends Error {
+    status: number;
+    data: unknown;
+    constructor(status: number, data: unknown) {
+        super(`API Error ${status}`);
+        this.name = 'ApiError';
+        this.status = status;
+        this.data = data;
+    }
+}
+
+const REQUEST_TIMEOUT = 30_000; // 30 seconds (Render free-tier cold start)
+const MAX_RETRIES = 1; // Retry once on 401 after token refresh
+
 export const api = {
     async get(endpoint: string) {
         return this.request(endpoint, { method: 'GET' });
     },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async post(endpoint: string, body?: any) {
         return this.request(endpoint, { method: 'POST', body: JSON.stringify(body) });
     },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async put(endpoint: string, body?: any) {
         return this.request(endpoint, { method: 'PUT', body: JSON.stringify(body) });
     },
-    async request(endpoint: string, options: RequestInit = {}) {
+    async delete(endpoint: string) {
+        return this.request(endpoint, { method: 'DELETE' });
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async request(endpoint: string, options: RequestInit = {}, _retryCount = 0): Promise<any> {
         const { data: { session } } = await supabase.auth.getSession();
         const fingerprint = await getDeviceFingerprint();
 
@@ -88,18 +111,112 @@ export const api = {
         const url = `${BASE_URL}${endpoint}`;
         console.log(`[API] ${options.method || 'GET'} ${url}`);
 
-        const res = await fetch(url, { ...options, headers });
-        let data;
+        // Timeout via AbortController
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+
         try {
-            data = await res.json();
-        } catch {
-            data = await res.text();
+            const res = await fetch(url, {
+                ...options,
+                headers,
+                signal: controller.signal,
+            });
+
+            let data;
+            try {
+                data = await res.json();
+            } catch {
+                data = await res.text();
+            }
+
+            // 401 — try refreshing the session and retry once
+            if (res.status === 401 && _retryCount < MAX_RETRIES) {
+                console.warn('[API] 401 received — attempting token refresh...');
+                const { error } = await supabase.auth.refreshSession();
+                if (!error) {
+                    return this.request(endpoint, options, _retryCount + 1);
+                }
+                // Refresh failed — sign out
+                console.error('[API] Token refresh failed, signing out.');
+                await supabase.auth.signOut();
+            }
+
+            if (!res.ok) {
+                throw new ApiError(res.status, data);
+            }
+            return data;
+        } catch (err) {
+            if (err instanceof ApiError) throw err;
+            // AbortController timeout
+            if ((err as Error).name === 'AbortError') {
+                throw new ApiError(408, { message: 'Request timed out. The server may be starting up — please try again.' });
+            }
+            throw err;
+        } finally {
+            clearTimeout(timeout);
+        }
+    },
+
+    /**
+     * Upload a file using multipart/form-data.
+     * Does NOT set Content-Type manually so RN fetch can inject the boundary.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async uploadFile(endpoint: string, fileUri: string, fileName: string, fieldName: string = 'avatar'): Promise<any> {
+        const { data: { session } } = await supabase.auth.getSession();
+        const fingerprint = await getDeviceFingerprint();
+
+        const headers: Record<string, string> = {
+            'X-App-Platform': Platform.OS,
+            'X-Fingerprint': fingerprint,
+        };
+
+        if (session?.access_token) {
+            headers['Authorization'] = `Bearer ${session.access_token}`;
         }
 
-        if (!res.ok) {
-            throw { status: res.status, data };
+        const formData = new FormData();
+        // React Native FormData polyfill accepts a uri object
+        formData.append(fieldName, {
+            uri: fileUri,
+            name: fileName,
+            type: 'image/jpeg',
+        } as any);
+
+        const url = `${BASE_URL}${endpoint}`;
+        console.log(`[API] UPLOAD ${url}`);
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers,
+                body: formData,
+                signal: controller.signal,
+            });
+
+            let data;
+            try {
+                data = await res.json();
+            } catch {
+                data = await res.text();
+            }
+
+            if (!res.ok) {
+                throw new ApiError(res.status, data);
+            }
+            return data;
+        } catch (err) {
+            if (err instanceof ApiError) throw err;
+            if ((err as Error).name === 'AbortError') {
+                throw new ApiError(408, { message: 'Upload timed out. Please try again.' });
+            }
+            throw err;
+        } finally {
+            clearTimeout(timeout);
         }
-        return data;
     }
 };
 
