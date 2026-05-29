@@ -38,7 +38,7 @@ const getBaseUrl = () => {
     return Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
 };
 
-let BASE_URL = `https://hprime-backend.onrender.com`;
+let BASE_URL = `https://api.hprime.xyz`;
 // let BASE_URL = getBaseUrl();
 
 export function setApiBaseUrl(url: string) {

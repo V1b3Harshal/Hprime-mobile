@@ -13,8 +13,8 @@ const getLocalIp = () => {
     return '10.0.2.2';
 };
 
-const FALLBACK_CONFIG_URL = `https://hprime-backend.onrender.com/api/config`;
-// const FALLBACK_CONFIG_URL = __DEV__ ? `http://${getLocalIp()}:3000/api/config` : `https://hprime-backend.onrender.com/api/config`;
+const FALLBACK_CONFIG_URL = `https://api.hprime.xyz/api/config`;
+// const FALLBACK_CONFIG_URL = __DEV__ ? `http://${getLocalIp()}:3000/api/config` : `https://api.hprime.xyz/api/config`;
 
 export interface AppConfig {
     maintenance: { enabled: boolean; message?: string };
@@ -63,7 +63,7 @@ export function useAppConfig() {
                     },
                     version: { min: '1.0.0', latest: '1.0.0' },
                     workerUrl: 'https://embed-proxy.v1b3-content.workers.dev',
-                    apiBaseUrl: `https://hprime-backend.onrender.com`
+                    apiBaseUrl: `https://api.hprime.xyz`
                 });
             } finally {
                 setLoading(false);
