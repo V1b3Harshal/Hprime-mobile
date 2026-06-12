@@ -65,7 +65,7 @@ export function useAppConfig() {
                         '111movies': { active: true, mode: 'proxy' }
                     },
                     version: { min: '1.0.0', latest: '1.0.0' },
-                    workerUrl: 'https://embed-proxy.v1b3-content.workers.dev',
+                    workerUrl: 'https://stream.hprime.xyz',
                     apiBaseUrl: `https://api.hprime.xyz`
                 });
             } finally {
