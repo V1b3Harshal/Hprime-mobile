@@ -59,7 +59,10 @@ export function useAppConfig() {
                     providers: {
                         peachify: { active: true, mode: 'direct' },
                         embedmaster: { active: true, mode: 'direct' },
-                        vidapi: { active: true, mode: 'proxy' }
+                        vidapi: { active: true, mode: 'proxy' },
+                        vidsrc: { active: true, mode: 'proxy' },
+                        vidrock: { active: true, mode: 'proxy' },
+                        '111movies': { active: true, mode: 'proxy' }
                     },
                     version: { min: '1.0.0', latest: '1.0.0' },
                     workerUrl: 'https://embed-proxy.v1b3-content.workers.dev',

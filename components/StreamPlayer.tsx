@@ -203,7 +203,8 @@ export default function StreamPlayer({
           if (tag === 'iframe') {
             var isPlayer = id.indexOf('player') !== -1 || cls.indexOf('player') !== -1 ||
                            src.indexOf('embedmaster') !== -1 || src.indexOf('embdmstr') !== -1 ||
-                           src.indexOf('peachify') !== -1;
+                           src.indexOf('peachify') !== -1 || src.indexOf('vidsrc') !== -1 ||
+                           src.indexOf('vidrock') !== -1 || src.indexOf('111movies') !== -1;
             if (!isPlayer) {
               node.remove();
               return;
@@ -225,7 +226,7 @@ export default function StreamPlayer({
       var d = e.data;
       if (!d) return;
       try {
-        if (d.source === 'embedmaster_player' || (d.type && d.type === 'PLAYER_EVENT')) {
+        if (d.source === 'embedmaster_player' || (d.type && (d.type === 'PLAYER_EVENT' || d.type === 'MEDIA_DATA'))) {
           window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(d));
         }
       } catch(err){}
@@ -352,7 +353,11 @@ export default function StreamPlayer({
               }
             }
             if (data.type === 'PLAYER_EVENT' && onProgress) {
-              onProgress(data.data.player_progress, data.data.player_duration);
+              const progress = data.data.player_progress !== undefined ? data.data.player_progress : data.data.currentTime;
+              const duration = data.data.player_duration !== undefined ? data.data.player_duration : data.data.duration;
+              if (progress !== undefined && duration !== undefined) {
+                onProgress(progress, duration);
+              }
             }
             // Iframe requested fullscreen — tell native to lock landscape
             if (data.type === 'FULLSCREEN_REQUEST') {

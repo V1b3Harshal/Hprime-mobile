@@ -20,6 +20,9 @@ const PROVIDER_LABELS: Record<string, { label: string; icon: string }> = {
     peachify:    { label: 'Peachify',    icon: 'cloud-outline' },
     embedmaster: { label: 'EmbedMaster', icon: 'server-outline' },
     vidapi:      { label: 'VidAPI',      icon: 'flash-outline' },
+    vidsrc:      { label: 'VidSrc',      icon: 'play-outline' },
+    vidrock:     { label: 'VidRock',     icon: 'film-outline' },
+    '111movies': { label: '111Movies',   icon: 'film-outline' },
 };
 
 export function ProviderSelector({ providers, currentProvider, onSelect, onFixStream }: ProviderSelectorProps) {

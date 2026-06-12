@@ -33,7 +33,6 @@ const SERVERS: Server[] = [
         icon: 'flash-outline', 
         quality: '1080p HD', 
         description: 'Clean Interface • Ad-Free Experience',
-        isNew: true
     },
     { 
         id: 'vidapi', 
@@ -41,6 +40,30 @@ const SERVERS: Server[] = [
         icon: 'planet-outline', 
         quality: 'HD / Multi', 
         description: 'Worker-Based • Proxy Optimized',
+    },
+    { 
+        id: 'vidsrc', 
+        name: 'VidSrc Server', 
+        icon: 'play-outline', 
+        quality: '1080p HD', 
+        description: 'Direct Player • Stable Stream',
+        isNew: true
+    },
+    { 
+        id: 'vidrock', 
+        name: 'Titan Server V2', 
+        icon: 'film-outline', 
+        quality: '1080p HD', 
+        description: 'Progress Syncing • Ad-Free Player',
+        isNew: true
+    },
+    { 
+        id: '111movies', 
+        name: 'Aero Server', 
+        icon: 'play-circle-outline', 
+        quality: '1080p HD', 
+        description: 'Alternative Direct Source',
+        isNew: true
     }
 ];
 
